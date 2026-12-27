@@ -12,7 +12,7 @@ if (typeof $request !== "undefined" && $request.headers) {
   }
   $done({});
 } else {
-  const delay = Math.floor(Math.random() * 30 * 60 * 1000);
+  const delay = (typeof $argument !== "undefined" && $argument === "now") ? 0 : Math.floor(Math.random() * 30 * 60 * 1000);
   setTimeout(sign, delay);
 }
 function sign() {
