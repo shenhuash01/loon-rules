@@ -3,7 +3,7 @@
 // cron 模式：8:00 触发，随机延迟 0~30 分钟后签到，再读 3 篇未读文章
 const KEY = "sgs_token";
 const BASE = "https://fwdt.shszgh.cn/fwdt-wechat-xc/api";
-if (typeof $request !== "undefined" && $request.headers) {
+if (typeof $request !== "undefined" && $request && $request.url && $request.headers) {
   const h = $request.headers;
   const token = h.token || h.Token || h.TOKEN;
   if (token && $persistentStore.read(KEY) !== token) {
@@ -23,8 +23,8 @@ function sign() {
   }
   $httpClient.get({ url: BASE + "/integral/sign?_t=" + Date.now(), headers: { token: token } }, function (error, response, data) {
     let msg = error ? String(error) : data;
-    try { msg = JSON.parse(data).msg || msg; } catch (e) {}
-    if (!error && (msg.indexOf("成功") >= 0 || msg.indexOf("已签") >= 0)) {
+    try { const j=JSON.parse(data); msg = j.msg || j.message || msg; } catch (e) {}
+    if (!error && (msg.indexOf("成功") >= 0 || msg.indexOf("已签") >= 0 || msg.indexOf("已经签到") >= 0)) {
       readReward(token, msg);
     } else {
       $notification.post("申公社签到", "可能 token 失效：" + msg, "请打开一次申公社刷新 token");
