@@ -1,0 +1,19 @@
+#!name=红果短剧瘦身 · HongGuo Lite
+#!desc=屏蔽穿山甲广告与字节埋点域名，红果短剧去广告瘦身；原仓库 k6nfmm7dbr-commits/hongguo-lite 已删除，此为手机 Loon 已加载版本规则整理备份
+#!author=shenhuash01（整理备份）
+#!homepage=https://github.com/shenhuash01/loon-rules
+
+[Rule]
+DOMAIN-KEYWORD,pangolin,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao-b.com,REJECT
+DOMAIN-KEYWORD,-ad-sign.byteimg.com,REJECT
+DOMAIN,zlink.ugsdk.cn,REJECT
+DOMAIN,mon.toutiaocloud.net,REJECT
+DOMAIN,mon.toutiaocloud.com,REJECT
+DOMAIN,i.snssdk.com,REJECT
+DOMAIN,i-lq.snssdk.com,REJECT
+DOMAIN,is.snssdk.com,REJECT
+DOMAIN,is-lq.snssdk.com,REJECT
+DOMAIN-KEYWORD,applog.fqnovel.com,REJECT
+DOMAIN-KEYWORD,-misc.fqnovel.com,REJECT
