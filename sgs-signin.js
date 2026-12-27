@@ -14,6 +14,11 @@ if (typeof $request !== "undefined" && $request.headers) {
   }
   $done({});
 } else {
+  // 随机延迟 0~30 分钟（cron 8:00 触发，实际 8:00~8:30 间随机签到）
+  const delay = Math.floor(Math.random() * 30 * 60 * 1000);
+  setTimeout(function () { sign(); }, delay);
+}
+function sign() {
   const token = $persistentStore.read(KEY);
   if (!token) {
     $notification.post("申公社签到", "还没有 token", "请先打开一次申公社小程序");
