@@ -43,10 +43,7 @@ function readReward(token, signMsg) {
       const records = JSON.parse(data).data.records || [];
       ids = records.filter(r => !r.isRead).slice(0, 3).map(r => r.id);
     } catch (e) {}
-    if (!ids.length) {
-      $notification.post("申公社签到", signMsg, "阅读有赏：没有未读文章");
-      $done(); return;
-    }
+    if (!ids.length) { browseHot(token, signMsg, "阅读有赏：没有未读"); return; }
     let done = 0;
     ids.forEach(function (id, i) {
       setTimeout(function () {
@@ -57,11 +54,35 @@ function readReward(token, signMsg) {
         }, function () {
           done++;
           if (done === ids.length) {
-            $notification.post("申公社签到", signMsg, "阅读有赏：已读 " + done + " 篇");
-            $done();
+            browseHot(token, signMsg, "阅读有赏：已读 " + done + " 篇");
           }
         });
       }, i * 5000);
+    });
+  });
+}
+
+function browseHot(token, signMsg, readMsg) {
+  $httpClient.get({ url: BASE + "/home/management/show", headers: { token: token } }, function (error, response, data) {
+    let item = null;
+    try {
+      const list = JSON.parse(data).data.modularList || [];
+      const hot = list.filter(m => m.modularName === "热门推荐")[0] || list[0];
+      item = hot && hot.dataList && hot.dataList[0];
+    } catch (e) {}
+    if (!item) {
+      $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：没拿到列表");
+      $done(); return;
+    }
+    $httpClient.post({
+      url: BASE + "/home/modularCount",
+      headers: { token: token, "Content-Type": "application/json" },
+      body: JSON.stringify({ modularId: item.id, modularType: 2, modularName: item.title })
+    }, function (e2, r2, d2) {
+      let ok = false;
+      try { ok = JSON.parse(d2).success; } catch (e) {}
+      $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：" + (ok ? "已点「" + item.title + "」" : "失败"));
+      $done();
     });
   });
 }
