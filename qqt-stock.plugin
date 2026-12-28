@@ -1,11 +1,11 @@
 #!name=星动日库存查询
-#!desc=打开星动日自动抓 cookie，每天9:55查 WPS 超级会员月卡剩余库存并通知提醒手动领取。须开启 MitM 并信任证书。
+#!desc=打开星动日自动抓 cookie，每天10:00查 WPS 超级会员月卡剩余库存并通知提醒手动领取。须开启 MitM 并信任证书。
 #!author=Tony
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
 http-request ^https://qqt\.cmicrwx\.cn/2016tyjf/xhmqqthy/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-stock.js, requires-body=false, tag=星动日抓cookie
-cron "55 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-stock.js, tag=星动日库存查询
+cron "0 10 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-stock.js, tag=星动日库存查询
 
 [MitM]
 hostname = qqt.cmicrwx.cn

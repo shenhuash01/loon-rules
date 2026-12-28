@@ -1,6 +1,6 @@
 // 全球通星动日 库存查询（只查不抢）
 // http-request: 打开星动日页面时自动抓 cookie 存本地
-// cron 9:55: 查 WPS 超级会员月卡库存并通知，提醒手动领取
+// cron 10:00: 查 WPS 超级会员月卡库存并通知，提醒手动领取
 const KEY = "qqt_cookie";
 const BASE = "https://qqt.cmicrwx.cn/2016tyjf/xhmqqthy";
 const TARGET = "WPS";
@@ -9,7 +9,7 @@ if (typeof $request !== "undefined" && $request && $request.url && $request.head
   const cookie = h.Cookie || h.cookie;
   if (cookie && cookie.length > 50 && $persistentStore.read(KEY) !== cookie) {
     $persistentStore.write(cookie, KEY);
-    $notification.post("星动日库存查询", "cookie 已更新", "每天9:55查库存提醒");
+    $notification.post("星动日库存查询", "cookie 已更新", "每天10:00查库存提醒");
   }
   $done({});
 } else {
