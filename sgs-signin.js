@@ -1,6 +1,6 @@
 // 申公社（上海工会）每日自动签到 + 阅读有赏
 // http-request 模式：打开申公社时自动抓取 token 存本地
-// cron 模式：8:00 触发，随机延迟 0~30 分钟后签到，再读 3 篇未读文章
+// cron 模式：8:00 触发，立即签到，再读 3 篇未读文章（不要加随机延迟：Loon 脚本超时会杀掉等待中的脚本）
 const KEY = "sgs_token";
 const BASE = "https://fwdt.shszgh.cn/fwdt-wechat-xc/api";
 if (typeof $request !== "undefined" && $request && $request.url && $request.headers) {
@@ -12,8 +12,7 @@ if (typeof $request !== "undefined" && $request && $request.url && $request.head
   }
   $done({});
 } else {
-  const delay = (typeof $argument !== "undefined" && $argument === "now") ? 0 : Math.floor(Math.random() * 30 * 60 * 1000);
-  setTimeout(sign, delay);
+  sign();
 }
 function sign() {
   const token = $persistentStore.read(KEY);
