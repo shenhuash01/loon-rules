@@ -20,7 +20,7 @@ if (typeof $request !== "undefined" && $request && $request.url && $request.head
       let prod = null;
       try { prod = (JSON.parse(data).data.prodList || []).filter(p => p.qyName.indexOf(TARGET) >= 0)[0]; } catch (err) {}
       if (!prod) { $notification.post("星动日库存查询", "没查到 WPS 权益", "cookie 可能失效，打开一次星动日页面刷新"); $done(); return; }
-      const stock = prod.stockNum != null ? prod.stockNum : (prod.surplusNum != null ? prod.surplusNum : "未知");
+      const stock = prod.stock != null ? prod.stock : "未知";
       $notification.post("星动日库存查询", prod.qyName + " 剩余库存 " + stock, prod.isOwn ? "本月已领过一款" : "10点刷新库存，记得手动领取");
       $done();
     });
