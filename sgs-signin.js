@@ -1,32 +1,63 @@
-// 申公社（上海工会）每日自动签到 + 阅读有赏
+// 申公社（上海工会）每日自动签到 + 阅读有赏 + 浏览热门
 // http-request 模式：打开申公社时自动抓取 token 存本地
-// cron 模式：8:00 触发，立即签到，再读 3 篇未读文章（不要加随机延迟：Loon 脚本超时会杀掉等待中的脚本）
+// cron 模式：每 5 分钟检查一次。token 只有 1 小时有效期，所以不能靠固定时刻跑；
+//   只要 token 还新鲜且今天还没跑完，就立即签到+阅读+浏览，跑完记日期当天不再重复。
+//   token 过期/没有 token 时静默退出，等下次打开申公社抓到新 token 后自动补跑。
+// 手动触发：argument="now" 强制立即跑一轮（不管今天跑没跑过）。
 const KEY = "sgs_token";
+const DONE_KEY = "sgs_done_date";
+const FAIL_KEY = "sgs_fail_date";
 const BASE = "https://fwdt.shszgh.cn/fwdt-wechat-xc/api";
+
+function today() {
+  const d = new Date();
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function tokenExp(token) {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part)).exp || 0;
+  } catch (e) { return 0; }
+}
+
 if (typeof $request !== "undefined" && $request && $request.url && $request.headers) {
   const h = $request.headers;
   const token = h.token || h.Token || h.TOKEN;
   if (token && $persistentStore.read(KEY) !== token) {
     $persistentStore.write(token, KEY);
-    $notification.post("申公社签到", "token 已更新", "每日自动签到将使用新 token");
   }
   $done({});
+} else if (typeof $argument !== "undefined" && $argument === "now") {
+  sign(true);
 } else {
-  sign();
+  const token = $persistentStore.read(KEY);
+  const fresh = token && tokenExp(token) * 1000 > Date.now() + 60000;
+  const failedWithThisToken = token && $persistentStore.read(FAIL_KEY) === today() + "|" + tokenExp(token);
+  if (!fresh || failedWithThisToken || $persistentStore.read(DONE_KEY) === today()) {
+    $done();
+  } else {
+    sign(false);
+  }
 }
-function sign() {
+
+function sign(force) {
   const token = $persistentStore.read(KEY);
   if (!token) {
-    $notification.post("申公社签到", "还没有 token", "请先打开一次申公社小程序");
+    if (force) $notification.post("申公社签到", "还没有 token", "请先打开一次申公社小程序");
     $done(); return;
   }
   $httpClient.get({ url: BASE + "/integral/sign?_t=" + Date.now(), headers: { token: token } }, function (error, response, data) {
     let msg = error ? String(error) : data;
-    try { const j=JSON.parse(data); msg = j.msg || j.message || msg; } catch (e) {}
+    try { const j = JSON.parse(data); msg = j.msg || j.message || msg; } catch (e) {}
     if (!error && (msg.indexOf("成功") >= 0 || msg.indexOf("已签") >= 0 || msg.indexOf("已经签到") >= 0)) {
       readReward(token, msg);
     } else {
-      $notification.post("申公社签到", "可能 token 失效：" + msg, "请打开一次申公社刷新 token");
+      // 失败每天只通知一次，避免每分钟检查反复弹窗；下次打开申公社抓到新 token 会再试
+      if (force || $persistentStore.read(FAIL_KEY) !== today() + "|" + tokenExp(token)) {
+        $persistentStore.write(today() + "|" + tokenExp(token), FAIL_KEY);
+        $notification.post("申公社签到", "签到失败：" + msg, "打开一次申公社刷新 token 后会自动补跑");
+      }
       $done();
     }
   });
@@ -60,7 +91,11 @@ function readReward(token, signMsg) {
     });
   });
 }
-
+function finish(signMsg, readMsg, hotMsg) {
+  $persistentStore.write(today(), DONE_KEY);
+  $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：" + hotMsg);
+  $done();
+}
 function browseHot(token, signMsg, readMsg) {
   $httpClient.get({ url: BASE + "/home/management/show", headers: { token: token } }, function (error, response, data) {
     let item = null;
@@ -69,10 +104,7 @@ function browseHot(token, signMsg, readMsg) {
       const hot = list.filter(m => m.modularName === "热门推荐")[0] || list[0];
       item = hot && hot.dataList && hot.dataList[0];
     } catch (e) {}
-    if (!item) {
-      $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：没拿到列表");
-      $done(); return;
-    }
+    if (!item) { finish(signMsg, readMsg, "没拿到列表"); return; }
     $httpClient.post({
       url: BASE + "/home/modularCount",
       headers: { token: token, "Content-Type": "application/json" },
@@ -80,8 +112,7 @@ function browseHot(token, signMsg, readMsg) {
     }, function (e2, r2, d2) {
       let ok = false;
       try { ok = JSON.parse(d2).success; } catch (e) {}
-      $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：" + (ok ? "已点「" + item.title + "」" : "失败"));
-      $done();
+      finish(signMsg, readMsg, ok ? "已点「" + item.title + "」" : "失败");
     });
   });
 }
