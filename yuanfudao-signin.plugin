@@ -1,0 +1,13 @@
+#!name=猿辅导签到 · YuanFuDao Signin
+#!desc=自动抓取登录态（只存手机本地），每天 09:00 定时签到，记录宝石数量/连续天数，连签第 7 天自动领取奖励。首次使用打开一次猿辅导宝石商城即可自动抓取 token。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2026-12-30
+
+[Script]
+request if ${url} ~= /^https:\/\/m\.yuanfudao\.com\/tutor-gem-promotion\/api\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yfd-capture.js") with tag="yfd-capture", timeout=10
+response if ${url} ~= /^https:\/\/m\.yuanfudao\.com\/tutor-gem-promotion\/api\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yfd-report.js") with tag="yfd-report", timeout=10, requires_body=true
+cron "0 9 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yfd-signin.js") with tag="yfd-signin", timeout=30
+
+[Mitm]
+hostname = m.yuanfudao.com

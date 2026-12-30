@@ -1,0 +1,269 @@
+// yfd-report.js — 猿辅导签到/宝石上报 (Loon http-response)
+// 监听 m.yuanfudao.com/tutor-gem-promotion/api/ 的响应：
+//   - 签到响应 -> 持久存储 yfd-last-signin
+//   - 宝石商城等其它响应 -> 持久存储 yfd-gem-api（含最近路径列表）
+//   - 观察到一次手动领取第7天奖励的请求后，记住领取接口模板
+//     (yfd-claim-template，只存路径/方法/body，不存 Cookie)，
+//     之后连签到第7天且奖励可领时，用签到请求自身的请求头自动领取，
+//     结果存 yfd-day7-claim。
+// 不存储、不外传 Cookie/token。空间侧每天 09:02 由同步任务读取上报。
+
+var SENSITIVE = /token|cookie|secret|password|authorization|passwd|phone|mobile|avatar|openid|unionid/i;
+
+function todayStr() {
+  var d = new Date();
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day);
+}
+
+function collectFields(obj, prefix, out, depth) {
+  if (depth > 6 || out.count >= 80) return;
+  if (obj === null || obj === undefined) return;
+  var t = typeof obj;
+  if (t === "number" || t === "boolean") {
+    out.fields[prefix] = obj;
+    out.count += 1;
+    return;
+  }
+  if (t === "string") {
+    if (obj.length <= 80) {
+      out.fields[prefix] = obj;
+      out.count += 1;
+    }
+    return;
+  }
+  if (Array.isArray(obj)) {
+    for (var i = 0; i < obj.length && i < 10; i++) {
+      collectFields(obj[i], prefix + "[" + i + "]", out, depth + 1);
+    }
+    return;
+  }
+  if (t === "object") {
+    for (var k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      if (SENSITIVE.test(k)) continue;
+      collectFields(obj[k], prefix ? prefix + "." + k : k, out, depth + 1);
+    }
+  }
+}
+
+function pickNumber(fields, patterns) {
+  // Patterns are in priority order: the first pattern with any match wins,
+  // so a balance field beats a reward amount or an item price.
+  for (var i = 0; i < patterns.length; i++) {
+    var best = null;
+    for (var key in fields) {
+      var v = fields[key];
+      if (typeof v !== "number") continue;
+      var leaf = key.split(".").pop().replace(/\[\d+\]$/, "");
+      if (patterns[i].test(leaf) && (best === null || v > best)) best = v;
+    }
+    if (best !== null) return best;
+  }
+  return null;
+}
+
+function pickBool(fields, patterns) {
+  for (var key in fields) {
+    var v = fields[key];
+    if (typeof v !== "boolean" || !v) continue;
+    var leaf = key.split(".").pop().replace(/\[\d+\]$/, "");
+    for (var i = 0; i < patterns.length; i++) {
+      if (patterns[i].test(leaf)) return true;
+    }
+  }
+  return false;
+}
+
+function readJSON(key) {
+  try {
+    var raw = $persistentStore.read(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeJSON(key, value) {
+  try {
+    $persistentStore.write(JSON.stringify(value), key);
+  } catch (e) {}
+}
+
+function sanitizeBody(body) {
+  if (!body || typeof body !== "string" || body.length > 2000) return null;
+  try {
+    var parsed = JSON.parse(body);
+    var clean = {};
+    for (var k in parsed) {
+      if (SENSITIVE.test(k)) continue;
+      var v = parsed[k];
+      if (typeof v === "string" && v.length > 80) continue;
+      clean[k] = v;
+    }
+    return JSON.stringify(clean);
+  } catch (e) {
+    return body.length <= 500 && !SENSITIVE.test(body) ? body : null;
+  }
+}
+
+function main() {
+  var url = ($request && $request.url) || "";
+  var method = (($request && $request.method) || "GET").toUpperCase();
+  var status = ($response && $response.status) || 0;
+  var path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+  var query = url.indexOf("?") >= 0 ? url.split("?")[1] : "";
+
+  var parsed = null;
+  try {
+    parsed = JSON.parse(($response && $response.body) || "");
+  } catch (e) {}
+
+  var out = { fields: {}, count: 0 };
+  if (parsed) collectFields(parsed, "", out, 0);
+  var fields = out.fields;
+
+  var gemBalance = pickNumber(fields, [
+    /^gemBalance$/i,
+    /^balance$/i,
+    /gem.*(balance|count|total|amount)/i,
+    /(balance|count|total).*gem/i,
+    /^gem$/i,
+    /coin/i,
+    /point/i,
+  ]);
+  var continuousDays = pickNumber(fields, [
+    /continuous/i,
+    /consecutive/i,
+    /streak/i,
+    /signedDays/i,
+    /sign.*day/i,
+    /day.*count/i,
+  ]);
+  var claimable = pickBool(fields, [/claimable/i, /canClaim/i, /canReceive/i, /receivable/i, /unclaimed/i]);
+  var msg = "";
+  for (var key in fields) {
+    var leaf = key.split(".").pop();
+    if (/^(msg|message|errorMsg|tip)$/i.test(leaf) && typeof fields[key] === "string") {
+      msg = fields[key];
+      break;
+    }
+  }
+
+  var record = {
+    date: todayStr(),
+    ts: Date.now(),
+    path: path,
+    method: method,
+    httpStatus: status,
+    gemBalance: gemBalance,
+    continuousDays: continuousDays,
+    day7Claimable: claimable,
+    msg: msg,
+    fields: fields,
+  };
+
+  var isClaim =
+    method === "POST" &&
+    (/(claim|receive)/i.test(path) || (/reward/i.test(path) && !/sign-?in\/today/i.test(path)));
+  var isSignin = /sign-?in/i.test(path) && !isClaim;
+  var headers = ($request && $request.headers) || {};
+  var isAutoClaim = !!(headers["X-YFD-Auto-Claim"] || headers["x-yfd-auto-claim"]);
+
+  if (isClaim && status === 200) {
+    // Learn the claim endpoint from a real (manual or auto) claim.
+    writeJSON("yfd-claim-template", {
+      path: path,
+      method: method,
+      queryKeys: query
+        ? query.split("&").map(function (p) {
+            return p.split("=")[0];
+          })
+        : [],
+      body: sanitizeBody($request.body),
+      learnedAt: Date.now(),
+    });
+    writeJSON("yfd-day7-claim", {
+      date: todayStr(),
+      ts: Date.now(),
+      path: path,
+      httpStatus: status,
+      auto: isAutoClaim,
+      msg: msg,
+      fields: fields,
+    });
+  }
+
+  if (isSignin) {
+    writeJSON("yfd-last-signin", record);
+
+    // Day-7 auto-claim: only with a learned template, once per day.
+    var cycleDay = continuousDays ? ((continuousDays - 1) % 7) + 1 : 0;
+    var lastClaim = readJSON("yfd-day7-claim");
+    var alreadyClaimedToday = lastClaim && lastClaim.date === todayStr() && lastClaim.httpStatus === 200;
+    if (status === 200 && cycleDay === 7 && !alreadyClaimedToday && !isAutoClaim) {
+      var template = readJSON("yfd-claim-template");
+      if (template && template.path) {
+        var claimUrl = "https://m.yuanfudao.com" + template.path + (query ? "?" + query : "");
+        var claimHeaders = {};
+        for (var h in headers) claimHeaders[h] = headers[h];
+        claimHeaders["X-YFD-Auto-Claim"] = "1";
+        $httpClient.post(
+          {
+            url: claimUrl,
+            headers: claimHeaders,
+            body: template.body || "{}",
+            timeout: 15000,
+          },
+          function (err, resp, data) {
+            var claimFields = { fields: {}, count: 0 };
+            try {
+              collectFields(JSON.parse(data || ""), "", claimFields, 0);
+            } catch (e) {}
+            writeJSON("yfd-day7-claim", {
+              date: todayStr(),
+              ts: Date.now(),
+              path: template.path,
+              httpStatus: err ? 0 : (resp && resp.status) || 0,
+              auto: true,
+              msg: err ? String(err) : "",
+              fields: claimFields.fields,
+            });
+            if (!err && resp && resp.status === 200) {
+              $notification.post("猿辅导签到", "第 7 天奖励已自动领取", "");
+            } else {
+              $notification.post("猿辅导签到", "第 7 天奖励自动领取失败，去 App 手动领一下", "");
+            }
+            $done({});
+          },
+        );
+        return;
+      }
+      if (claimable) {
+        $notification.post(
+          "猿辅导签到",
+          "第 7 天奖励可领取",
+          "在 App 里手动领一次，之后脚本会自动领取",
+        );
+      }
+    }
+  } else {
+    var prev = readJSON("yfd-gem-api") || {};
+    var paths = Array.isArray(prev.recentPaths) ? prev.recentPaths : [];
+    paths.push({ path: path, method: method, httpStatus: status, ts: Date.now() });
+    record.recentPaths = paths.slice(-20);
+    writeJSON("yfd-gem-api", record);
+  }
+
+  $done({});
+}
+
+try {
+  main();
+} catch (e) {
+  try {
+    console.log("yfd-report error: " + e);
+  } catch (ignored) {}
+  $done({});
+}
