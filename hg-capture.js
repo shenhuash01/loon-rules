@@ -16,6 +16,7 @@ try {
     // 诊断：记录最近路径（仅域名+路径+方法，不含 query/凭据），供排查未命中
     try {
       var recent = JSON.parse($persistentStore.read("hg-recent-paths") || "[]");
+      if (!recent.length && typeof $notification !== "undefined") $notification.post("红果捕获已触发", "", "已看到红果请求，继续签到/领宝箱/预约即可学接口");
       recent.unshift({ m: method, p: path.replace(/^https?:\/\//, ""), ts: Date.now() });
       $persistentStore.write(JSON.stringify(recent.slice(0, 60)), "hg-recent-paths");
     } catch (e) {}
