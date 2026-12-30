@@ -32,6 +32,24 @@ try {
     ["YFD_U", "validDays", "_hostProductId", "_productId", "version"].forEach(function (name) {
       if (query[name]) keepQuery[name] = query[name];
     });
+    // 合并更新：新请求缺签到必需参数（如 validDays）时保留旧捕获的值，
+    // 不要整包覆盖把已抓到的参数冲掉。
+    var old = null;
+    try {
+      old = JSON.parse($persistentStore.read("yfd-auth") || "null");
+    } catch (e) {}
+    if (old && old.query) {
+      ["YFD_U", "validDays", "_hostProductId", "_productId", "version"].forEach(function (name) {
+        if (!keepQuery[name] && old.query[name]) keepQuery[name] = old.query[name];
+      });
+    }
+    if (old && old.headers) {
+      ["cookie", "user-agent", "referer", "origin", "content-type", "accept", "accept-language"].forEach(
+        function (name) {
+          if (!keepHeaders[name] && old.headers[name]) keepHeaders[name] = old.headers[name];
+        },
+      );
+    }
     $persistentStore.write(
       JSON.stringify({ headers: keepHeaders, query: keepQuery, ts: Date.now() }),
       "yfd-auth",
