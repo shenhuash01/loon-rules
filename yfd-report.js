@@ -143,6 +143,93 @@ function sanitizeBody(body) {
   }
 }
 
+// --- 宝石商城任务（周周分享等）解析 ---
+// 从 activity-center 响应里提取活动列表，存 yfd-tasks。
+// 完成判定保守：只有明确字段/文案才判完成或未完成，否则 unknown，
+// 原始标量字段一并保存供同步任务判断。
+function taskStatusOf(item, button) {
+  var doneKeys = /^(completed|finished|done|isComplete|isCompleted|isFinished|hasShared|shared|claimed|isClaimed|received)$/i;
+  var statusText = "";
+  for (var k in item) {
+    var v = item[k];
+    if (doneKeys.test(k) && v === true) return "completed";
+    if (/^(status|state|taskStatus|claimStatus|shareStatus|progressStatus)$/i.test(k) && typeof v === "string") statusText = v;
+  }
+  var text = (button || "") + " " + statusText;
+  if (/已完成|已领取|已分享|本周已|completed|finished|claimed|done/i.test(text)) return "completed";
+  if (/去分享|去完成|去领取|去邀请|去参与|未完成|待完成|uncompleted|pending|todo/i.test(text)) return "uncompleted";
+  for (var k2 in item) {
+    if (doneKeys.test(k2) && item[k2] === false) return "uncompleted";
+  }
+  return "unknown";
+}
+
+function extractTasks(parsed) {
+  var tasks = [];
+  function walk(node, depth) {
+    if (depth > 6 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (var i = 0; i < node.length; i++) walk(node[i], depth + 1);
+      return;
+    }
+    if (node.activityId !== undefined && (node.activityName || node.name || node.title)) {
+      var button = "";
+      if (typeof node.button === "string") button = node.button;
+      else if (node.button && typeof node.button === "object") {
+        button = node.button.text || node.button.title || node.button.name || "";
+      }
+      var subTitle = "";
+      if (typeof node.subTitle === "string") subTitle = node.subTitle;
+      else if (node.subTitle && typeof node.subTitle === "object") {
+        subTitle = node.subTitle.defaultSubTitle || node.subTitle.firstShareSubTitle || "";
+      }
+      var rewardGem = null;
+      var raw = {};
+      for (var k in node) {
+        if (SENSITIVE.test(k)) continue;
+        var v = node[k];
+        if (typeof v === "number" || typeof v === "boolean") raw[k] = v;
+        else if (typeof v === "string" && v.length <= 80) raw[k] = v;
+        if (rewardGem === null && /gem|reward|diamond/i.test(k)) {
+          var n = numericValue(v);
+          if (n !== null && n > 0) rewardGem = n;
+        }
+      }
+      tasks.push({
+        activityId: Number(node.activityId),
+        name: String(node.activityName || node.name || node.title),
+        type: node.activityType || node.type || "",
+        button: button,
+        subTitle: subTitle,
+        rewardGem: rewardGem,
+        status: taskStatusOf(node, button),
+        raw: raw,
+      });
+      return;
+    }
+    for (var k2 in node) {
+      if (SENSITIVE.test(k2)) continue;
+      walk(node[k2], depth + 1);
+    }
+  }
+  walk(parsed, 0);
+  return tasks;
+}
+
+function saveTasks(parsed, path, status) {
+  if (!parsed || status !== 200) return;
+  if (!/activity-center|activity|task/i.test(path || "")) return;
+  var tasks = extractTasks(parsed);
+  if (!tasks.length) return;
+  writeJSON("yfd-tasks", {
+    date: todayStr(),
+    ts: Date.now(),
+    path: path,
+    httpStatus: status,
+    tasks: tasks,
+  });
+}
+
 function main() {
   var url = ($request && $request.url) || "";
   var method = (($request && $request.method) || "GET").toUpperCase();
@@ -158,6 +245,9 @@ function main() {
   var out = { fields: {}, count: 0 };
   if (parsed) collectFields(parsed, "", out, 0);
   var fields = out.fields;
+
+  // 活动中心响应 -> 任务状态（周周分享等）存 yfd-tasks
+  saveTasks(parsed, path, status);
 
   var gemBalance = pickGemBalance(fields, path);
   var continuousDays = pickNumber(fields, [
