@@ -13,13 +13,19 @@ try {
   // 自动调用带标记头，跳过，避免覆盖学到的模板
   if (!lower["x-hg-auto"]) {
     var path = url.split("?")[0].toLowerCase();
-    var isChest = /(chest|treasure|box|hongbao|red_?packet)/.test(path);
-    var isSignin = /(sign|check_?in|clock)/.test(path);
-    var isClaim = /(claim|receive|reward|coin|gold|task)/.test(path);
+    // 诊断：记录最近路径（仅域名+路径+方法，不含 query/凭据），供排查未命中
+    try {
+      var recent = JSON.parse($persistentStore.read("hg-recent-paths") || "[]");
+      recent.unshift({ m: method, p: path.replace(/^https?:\/\//, ""), ts: Date.now() });
+      $persistentStore.write(JSON.stringify(recent.slice(0, 60)), "hg-recent-paths");
+    } catch (e) {}
+    var isChest = /(chest|treasure|box|hongbao|red_?packet|lucky|draw|lottery|open_?box)/.test(path);
+    var isSignin = /(sign|check_?in|clock|punch|attendance|daily)/.test(path);
+    var isClaim = /(claim|receive|reward|coin|gold|task|welfare|benefit|incentive|mission|quest|activity|points?|score|wallet|balance|exchange|growth|unlock|grant|award|bonus)/.test(path);
 
-    // 只学疑似领取动作：路径命中关键词，且不是纯查询类接口
+    // 只学疑似领取动作：POST 命中关键词即学；GET 需命中且非纯查询类
     var isQuery = /(list|info|detail|query|status|home|index|config)/.test(path);
-    if ((isChest || isSignin || isClaim) && !isQuery) {
+    if ((isChest || isSignin || isClaim) && (method === "POST" || !isQuery)) {
       var kind = isChest ? "chest" : "signin";
       var key = kind === "chest" ? "hg-chest-template" : "hg-signin-template";
       var existed = !!$persistentStore.read(key);
