@@ -1,7 +1,7 @@
-// hg-capture.js — 红果签到/宝箱接口捕获 (Loon http-request)
-// 用户在红果 App 手动签到/领宝箱时，记住接口模板（URL/方法/body）
+// hg-capture.js — 红果签到/宝箱/预约接口捕获 (Loon http-request)
+// 用户在红果 App 手动签到/领宝箱/预约领金币时，记住接口模板（URL/方法/body）
 // 与登录态 headers，只存手机本地持久存储，不打印、不外传。
-// 模板键：hg-signin-template / hg-chest-template；登录态键：hg-auth。
+// 模板键：hg-signin-template / hg-chest-template / hg-reserve-template / hg-reserve-claim-template；登录态键：hg-auth。
 
 try {
   var url = ($request && $request.url) || "";
@@ -19,15 +19,16 @@ try {
       recent.unshift({ m: method, p: path.replace(/^https?:\/\//, ""), ts: Date.now() });
       $persistentStore.write(JSON.stringify(recent.slice(0, 60)), "hg-recent-paths");
     } catch (e) {}
+    var isReserve = /(reserve|reservation|appoint|booking|pre_?order|subscribe|remind|schedule)/.test(path);
     var isChest = /(chest|treasure|box|hongbao|red_?packet|lucky|draw|lottery|open_?box)/.test(path);
     var isSignin = /(sign|check_?in|clock|punch|attendance|daily)/.test(path);
     var isClaim = /(claim|receive|reward|coin|gold|task|welfare|benefit|incentive|mission|quest|activity|points?|score|wallet|balance|exchange|growth|unlock|grant|award|bonus)/.test(path);
 
     // 只学疑似领取动作：POST 命中关键词即学；GET 需命中且非纯查询类
     var isQuery = /(list|info|detail|query|status|home|index|config)/.test(path);
-    if ((isChest || isSignin || isClaim) && (method === "POST" || !isQuery)) {
-      var kind = isChest ? "chest" : "signin";
-      var key = kind === "chest" ? "hg-chest-template" : "hg-signin-template";
+    if ((isReserve || isChest || isSignin || isClaim) && (method === "POST" || !isQuery)) {
+      var kind = isReserve ? (isClaim && /(claim|receive|collect)/.test(path) ? "reserve-claim" : "reserve") : isChest ? "chest" : "signin";
+      var key = "hg-" + kind + "-template";
       var existed = !!$persistentStore.read(key);
       $persistentStore.write(
         JSON.stringify({
@@ -58,7 +59,7 @@ try {
       if (!existed && typeof $notification !== "undefined") {
         $notification.post(
           "红果签到",
-          kind === "chest" ? "已学到宝箱领取接口" : "已学到签到接口",
+          kind === "chest" ? "已学到宝箱领取接口" : kind === "reserve" ? "已学到预约接口" : kind === "reserve-claim" ? "已学到预约金币领取接口" : "已学到签到接口",
           "之后将按定时自动领取，登录态只存手机本地。",
         );
       }
