@@ -48,18 +48,53 @@ function collectFields(obj, prefix, out, depth) {
   }
 }
 
+function numericValue(v) {
+  if (typeof v === "number" && isFinite(v)) return v;
+  if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v);
+  return null;
+}
+
 function pickNumber(fields, patterns) {
   // Patterns are in priority order: the first pattern with any match wins,
   // so a balance field beats a reward amount or an item price.
   for (var i = 0; i < patterns.length; i++) {
     var best = null;
     for (var key in fields) {
-      var v = fields[key];
-      if (typeof v !== "number") continue;
+      var v = numericValue(fields[key]);
+      if (v === null) continue;
       var leaf = key.split(".").pop().replace(/\[\d+\]$/, "");
       if (patterns[i].test(leaf) && (best === null || v > best)) best = v;
     }
     if (best !== null) return best;
+  }
+  return null;
+}
+
+function pickGemBalance(fields, path) {
+  var v = pickNumber(fields, [
+    /^gemBalance$/i,
+    /^(gem|diamond|coin|point|score)?(balance|amount|count|total|num|number|value)$/i,
+    /gem/i,
+    /diamond/i,
+    /balance/i,
+    /coin/i,
+    /point/i,
+  ]);
+  if (v !== null) return v;
+  // gem/balance may return a bare number under a generic key
+  // (data/result/value/amount/count/total). On that endpoint only,
+  // accept the largest non-negative numeric field that is not a
+  // status/code/timestamp/id.
+  if (/gem\/balance/i.test(path || "")) {
+    var best = null;
+    for (var key in fields) {
+      var leaf = key.split(".").pop().replace(/\[\d+\]$/, "");
+      if (/^(code|status|ts|timestamp|time|id|.*Id|version|page|size|limit|offset)$/i.test(leaf)) continue;
+      var n = numericValue(fields[key]);
+      if (n === null || n < 0 || n > 100000000) continue;
+      if (best === null || n > best) best = n;
+    }
+    return best;
   }
   return null;
 }
@@ -124,15 +159,7 @@ function main() {
   if (parsed) collectFields(parsed, "", out, 0);
   var fields = out.fields;
 
-  var gemBalance = pickNumber(fields, [
-    /^gemBalance$/i,
-    /^balance$/i,
-    /gem.*(balance|count|total|amount)/i,
-    /(balance|count|total).*gem/i,
-    /^gem$/i,
-    /coin/i,
-    /point/i,
-  ]);
+  var gemBalance = pickGemBalance(fields, path);
   var continuousDays = pickNumber(fields, [
     /continuous/i,
     /consecutive/i,
@@ -253,6 +280,19 @@ function main() {
     var paths = Array.isArray(prev.recentPaths) ? prev.recentPaths : [];
     paths.push({ path: path, method: method, httpStatus: status, ts: Date.now() });
     record.recentPaths = paths.slice(-20);
+    // Later mall responses (activity-center etc.) often carry no balance;
+    // keep the last known balance instead of overwriting it with null.
+    if (record.gemBalance === null && typeof prev.gemBalance === "number") {
+      record.gemBalance = prev.gemBalance;
+      record.gemBalanceTs = prev.gemBalanceTs || prev.ts || null;
+      record.gemBalancePath = prev.gemBalancePath || prev.path || null;
+    } else if (record.gemBalance !== null) {
+      record.gemBalanceTs = record.ts;
+      record.gemBalancePath = path;
+    }
+    if (record.continuousDays === null && typeof prev.continuousDays === "number") {
+      record.continuousDays = prev.continuousDays;
+    }
     writeJSON("yfd-gem-api", record);
   }
 
