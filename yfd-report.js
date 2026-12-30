@@ -6,6 +6,9 @@
 //     (yfd-claim-template，只存路径/方法/body，不存 Cookie)，
 //     之后连签到第7天且奖励可领时，用签到请求自身的请求头自动领取，
 //     结果存 yfd-day7-claim。
+//   - 周六宝箱同理：手动领一次后记住模板 yfd-chest-template，
+//     之后每周六签到后自动领取，结果存 yfd-chest-claim。
+//     宝箱领取接口靠路径含 chest/box/treasure 区分，未学到绝不猜测调用。
 // 不存储、不外传 Cookie/token。空间侧每天 09:02 由同步任务读取上报。
 
 var SENSITIVE = /token|cookie|secret|password|authorization|passwd|phone|mobile|avatar|openid|unionid/i;
@@ -277,10 +280,13 @@ function main() {
     gemBalance: gemBalance,
     continuousDays: continuousDays,
     day7Claimable: claimable,
+    saturdayChestClaimable: pickBool(fields, [/chest.*claimable/i, /canClaimChest/i, /chest.*canClaim/i, /box.*claimable/i, /treasure.*claimable/i]),
     msg: msg,
     fields: fields,
   };
 
+  var isChestClaim =
+    method === "POST" && /(chest|treasure|gift-?box|magic-?box)/i.test(path) && !/sign-?in\/today/i.test(path);
   var isClaim =
     method === "POST" &&
     (/(claim|receive)/i.test(path) || (/reward/i.test(path) && !/sign-?in\/today/i.test(path)));
@@ -288,7 +294,29 @@ function main() {
   var headers = ($request && $request.headers) || {};
   var isAutoClaim = !!(headers["X-YFD-Auto-Claim"] || headers["x-yfd-auto-claim"]);
 
-  if (isClaim && status === 200) {
+  if (isChestClaim && status === 200) {
+    // Learn the Saturday chest endpoint from a real (manual or auto) claim.
+    writeJSON("yfd-chest-template", {
+      path: path,
+      method: method,
+      queryKeys: query
+        ? query.split("&").map(function (p) {
+            return p.split("=")[0];
+          })
+        : [],
+      body: sanitizeBody($request.body),
+      learnedAt: Date.now(),
+    });
+    writeJSON("yfd-chest-claim", {
+      date: todayStr(),
+      ts: Date.now(),
+      path: path,
+      httpStatus: status,
+      auto: isAutoClaim,
+      msg: msg,
+      fields: fields,
+    });
+  } else if (isClaim && status === 200) {
     // Learn the claim endpoint from a real (manual or auto) claim.
     writeJSON("yfd-claim-template", {
       path: path,
@@ -314,6 +342,52 @@ function main() {
 
   if (isSignin) {
     writeJSON("yfd-last-signin", record);
+
+    // Saturday chest auto-claim: only on Saturday, only with a learned
+    // template, once per day. Runs before day-7 logic; if it fires, the
+    // day-7 branch below is skipped for this response (next sign-in
+    // response or the 09:02 sync script will still handle day-7).
+    var chestTemplate = readJSON("yfd-chest-template");
+    var lastChest = readJSON("yfd-chest-claim");
+    var chestClaimedToday = lastChest && lastChest.date === todayStr() && lastChest.httpStatus === 200;
+    if (status === 200 && new Date().getDay() === 6 && !chestClaimedToday && !isAutoClaim && chestTemplate && chestTemplate.path) {
+      var chestHeaders = {};
+      for (var ch in headers) chestHeaders[ch] = headers[ch];
+      chestHeaders["X-YFD-Auto-Claim"] = "1";
+      $httpClient.post(
+        {
+          url: "https://m.yuanfudao.com" + chestTemplate.path + (query ? "?" + query : ""),
+          headers: chestHeaders,
+          body: chestTemplate.body || "{}",
+          timeout: 15000,
+        },
+        function (err, resp, data) {
+          var chestFields = { fields: {}, count: 0 };
+          try {
+            collectFields(JSON.parse(data || ""), "", chestFields, 0);
+          } catch (e) {}
+          writeJSON("yfd-chest-claim", {
+            date: todayStr(),
+            ts: Date.now(),
+            path: chestTemplate.path,
+            httpStatus: err ? 0 : (resp && resp.status) || 0,
+            auto: true,
+            msg: err ? String(err) : "",
+            fields: chestFields.fields,
+          });
+          if (!err && resp && resp.status === 200) {
+            $notification.post("猿辅导签到", "周六宝箱已自动领取", "");
+          } else {
+            $notification.post("猿辅导签到", "周六宝箱自动领取失败，去 App 手动领一下", "");
+          }
+          $done({});
+        },
+      );
+      return;
+    }
+    if (status === 200 && new Date().getDay() === 6 && !chestClaimedToday && record.saturdayChestClaimable && !(chestTemplate && chestTemplate.path)) {
+      $notification.post("猿辅导签到", "周六宝箱可领取", "在 App 里手动领一次，之后每周六脚本会自动领取");
+    }
 
     // Day-7 auto-claim: only with a learned template, once per day.
     var cycleDay = continuousDays ? ((continuousDays - 1) % 7) + 1 : 0;

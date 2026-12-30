@@ -3,6 +3,8 @@
 // 连续天数/第7天奖励状态写入持久存储 yfd-last-signin，空间同步任务
 // 09:02 读取。未捕获到登录态时通知打开一次宝石商城。
 // 连签到第7天且已学习到领取接口模板时，自动领取并写 yfd-day7-claim。
+// 每周六签到后，若已学习到宝箱领取模板 yfd-chest-template，自动领取
+// 周六宝箱并写 yfd-chest-claim；未学到绝不猜测调用。
 // 登录态只在手机本地使用，不打印、不外传。
 
 var SENSITIVE = /token|cookie|secret|password|authorization|passwd|phone|mobile|avatar|openid|unionid/i;
@@ -93,6 +95,39 @@ function buildUrl(path, query) {
   return "https://m.yuanfudao.com" + path + "?" + parts.join("&");
 }
 
+// 周六宝箱自动领取：仅周六、仅已学到模板、每天一次。
+function maybeSaturdayChest(record, auth, done) {
+  if (record.httpStatus !== 200 || new Date().getDay() !== 6) { done(); return; }
+  var lastChest = readJSON("yfd-chest-claim");
+  if (lastChest && lastChest.date === todayStr() && lastChest.httpStatus === 200) { done(); return; }
+  var template = readJSON("yfd-chest-template");
+  if (!template || !template.path) {
+    if (record.saturdayChestClaimable) {
+      $notification.post("猿辅导签到", "周六宝箱可领取", "在 App 里手动领一次，之后每周六脚本会自动领取");
+    }
+    done();
+    return;
+  }
+  var chestHeaders = {};
+  for (var h in auth.headers) chestHeaders[h] = auth.headers[h];
+  chestHeaders["X-YFD-Auto-Claim"] = "1";
+  $httpClient.post(
+    { url: buildUrl(template.path, auth.query), headers: chestHeaders, body: template.body || "{}", timeout: 15000 },
+    function (err, resp, data) {
+      var out = { fields: {}, count: 0 };
+      try { collectFields(JSON.parse(data || ""), "", out, 0); } catch (e) {}
+      var status = err ? 0 : (resp && resp.status) || 0;
+      writeJSON("yfd-chest-claim", {
+        date: todayStr(), ts: Date.now(), path: template.path,
+        httpStatus: status, auto: true, msg: err ? String(err) : "", fields: out.fields,
+      });
+      if (status === 200) $notification.post("猿辅导签到", "周六宝箱已自动领取", "");
+      else $notification.post("猿辅导签到", "周六宝箱自动领取失败，去 App 手动领一下", "");
+      done();
+    }
+  );
+}
+
 function finish(record, auth) {
   writeJSON("yfd-last-signin", record);
   if (record.httpStatus === 200) {
@@ -110,7 +145,7 @@ function finish(record, auth) {
   var alreadyClaimedToday =
     lastClaim && lastClaim.date === todayStr() && lastClaim.httpStatus === 200;
   if (record.httpStatus !== 200 || cycleDay !== 7 || alreadyClaimedToday) {
-    $done({});
+    maybeSaturdayChest(record, auth, function () { $done({}); });
     return;
   }
 
@@ -123,7 +158,7 @@ function finish(record, auth) {
         "在 App 里手动领一次，之后脚本会自动领取",
       );
     }
-    $done({});
+    maybeSaturdayChest(record, auth, function () { $done({}); });
     return;
   }
 
@@ -157,7 +192,7 @@ function finish(record, auth) {
       } else {
         $notification.post("猿辅导签到", "第 7 天奖励自动领取失败，去 App 手动领一下", "");
       }
-      $done({});
+      maybeSaturdayChest(record, auth, function () { $done({}); });
     },
   );
 }
@@ -233,6 +268,13 @@ function main() {
             /canReceive/i,
             /receivable/i,
             /unclaimed/i,
+          ]),
+          saturdayChestClaimable: pickBool(fields, [
+            /chest.*claimable/i,
+            /canClaimChest/i,
+            /chest.*canClaim/i,
+            /box.*claimable/i,
+            /treasure.*claimable/i,
           ]),
           msg: err ? String(err) : msg,
           fields: fields,
