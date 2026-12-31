@@ -1,11 +1,11 @@
 #!name=移动签到有礼
-#!desc=每天8:05自动签到+领累计奖励，打开天天领奖自动保存登录态
+#!desc=打开天天领奖抓票据立即签到+领累计奖励，每天9:00兜底
 #!author=shenhua
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
-http-response ^https:\/\/wx\.10086\.cn\/  script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v3.js, requires-body=false, timeout=10, tag=移动签到抓登录态
-cron "5 8 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v3.js, timeout=60, tag=移动签到有礼
+http-request ^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v4.js, requires-body=true, timeout=20, tag=移动签到抓票据
+cron "0 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v4.js, argument="mode=checkin", timeout=60, tag=移动签到有礼
 
 [MitM]
 hostname = wx.10086.cn
