@@ -1,8 +1,6 @@
 // 申公社（上海工会）每日自动签到 + 阅读有赏 + 浏览热门
-// http-request 模式：打开申公社时自动抓取 token 存本地
-// cron 模式：每 5 分钟检查一次。token 只有 1 小时有效期，所以不能靠固定时刻跑；
-//   只要 token 还新鲜且今天还没跑完，就立即签到+阅读+浏览，跑完记日期当天不再重复。
-//   token 过期/没有 token 时静默退出，等下次打开申公社抓到新 token 后自动补跑。
+// http-request 模式：打开申公社时抓取 token；抓到新 token 且今天还没跑完，立即签到+阅读+浏览。
+// 不再定时运行。token 只有 1 小时有效期，打开申公社刷新 token 后当场补跑。
 // 手动触发：argument="now" 强制立即跑一轮（不管今天跑没跑过）。
 const KEY = "sgs_token";
 const DONE_KEY = "sgs_done_date";
@@ -24,28 +22,26 @@ function tokenExp(token) {
 if (typeof $request !== "undefined" && $request && $request.url && $request.headers) {
   const h = $request.headers;
   const token = h.token || h.Token || h.TOKEN;
-  if (token && $persistentStore.read(KEY) !== token) {
-    $persistentStore.write(token, KEY);
+  const isNew = token && $persistentStore.read(KEY) !== token;
+  if (isNew) $persistentStore.write(token, KEY);
+  // 抓到新 token 且今天还没完成：当场跑一轮（签到请求本身也会经过这里，
+  // 但 token 已存、不是新 token，不会重复触发）
+  if (isNew && $persistentStore.read(DONE_KEY) !== today()) {
+    sign(false);
+  } else {
+    $done({});
   }
-  $done({});
 } else if (typeof $argument !== "undefined" && $argument === "now") {
   sign(true);
 } else {
-  const token = $persistentStore.read(KEY);
-  const fresh = token && tokenExp(token) * 1000 > Date.now() + 60000;
-  const failedWithThisToken = token && $persistentStore.read(FAIL_KEY) === today() + "|" + tokenExp(token);
-  if (!fresh || failedWithThisToken || $persistentStore.read(DONE_KEY) === today()) {
-    $done();
-  } else {
-    sign(false);
-  }
+  $done();
 }
 
 function sign(force) {
   const token = $persistentStore.read(KEY);
   if (!token) {
-    if (force) $notification.post("申公社签到", "还没有 token", "请先打开一次申公社小程序");
-    $done(); return;
+    if (force) $notification.post("申公社签到", "还没有 token", "请先打开一次申公社");
+    $done({}); return;
   }
   $httpClient.get({ url: BASE + "/integral/sign?_t=" + Date.now(), headers: { token: token } }, function (error, response, data) {
     let msg = error ? String(error) : data;
@@ -53,12 +49,11 @@ function sign(force) {
     if (!error && (msg.indexOf("成功") >= 0 || msg.indexOf("已签") >= 0 || msg.indexOf("已经签到") >= 0)) {
       readReward(token, msg);
     } else {
-      // 失败每天只通知一次，避免每分钟检查反复弹窗；下次打开申公社抓到新 token 会再试
       if (force || $persistentStore.read(FAIL_KEY) !== today() + "|" + tokenExp(token)) {
         $persistentStore.write(today() + "|" + tokenExp(token), FAIL_KEY);
-        $notification.post("申公社签到", "签到失败：" + msg, "打开一次申公社刷新 token 后会自动补跑");
+        $notification.post("申公社签到", "签到失败：" + msg, "重新打开一次申公社刷新 token 后会自动补跑");
       }
-      $done();
+      $done({});
     }
   });
 }
@@ -94,7 +89,7 @@ function readReward(token, signMsg) {
 function finish(signMsg, readMsg, hotMsg) {
   $persistentStore.write(today(), DONE_KEY);
   $notification.post("申公社签到", signMsg, readMsg + "；浏览热门：" + hotMsg);
-  $done();
+  $done({});
 }
 function browseHot(token, signMsg, readMsg) {
   $httpClient.get({ url: BASE + "/home/management/show", headers: { token: token } }, function (error, response, data) {
