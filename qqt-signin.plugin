@@ -1,0 +1,11 @@
+#!name=星动日自动签到
+#!desc=全球通星动日每天自动签到并领取奖品，复用库存插件抓的 cookie（只存手机本地）
+#!author=shenhuash01
+#!system=ios
+#!loon_version=3.0.0
+
+[Script]
+cron "10 8 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin.js, tag=星动日自动签到, timeout=120
+
+[MitM]
+hostname = qqt.cmicrwx.cn
