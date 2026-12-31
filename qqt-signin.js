@@ -15,11 +15,19 @@ function getInfo(cb) {
   });
 }
 function claim(day, done) {
-  if (!day || !day.newPrize || day.newPrize.prizeStatus !== 1) { done(""); return; }
-  $httpClient.post({ url: BASE + "/sign/toaccept", headers: headers(), body: JSON.stringify({ sspid: SSPID, dayNum: day.dayNum, prizeId: Number(day.newPrize.prizeId), mark: true }) }, function (e, r, data) {
-    let j = null; try { j = JSON.parse(data); } catch (err) {}
-    done(j && j.status === "1" ? "，已领：" + day.newPrize.prizeName : "，领奖返回：" + (j ? j.msg : "无响应"));
-  });
+  const prizes = day ? (Array.isArray(day.newPrize) ? day.newPrize : (day.newPrize ? [day.newPrize] : [])) : [];
+  const pending = prizes.filter(p => p.prizeStatus === 0);
+  if (!pending.length) { done(""); return; }
+  let msgs = [], i = 0;
+  (function next() {
+    if (i >= pending.length) { done(msgs.length ? "，" + msgs.join("；") : ""); return; }
+    const p = pending[i++];
+    $httpClient.post({ url: BASE + "/sign/toaccept", headers: headers(), body: JSON.stringify({ sspid: SSPID, dayNum: day.dayNum, prizeId: Number(p.prizeId), mark: true }) }, function (e, r, data) {
+      let j = null; try { j = JSON.parse(data); } catch (err) {}
+      msgs.push(j && j.status === "1" ? "已领：" + p.prizeName : "领奖返回：" + (j ? j.msg : "无响应"));
+      next();
+    });
+  })();
 }
 if (!cookie) {
   $notification.post("星动日签到", "还没有 cookie", "请先打开一次星动日页面");
