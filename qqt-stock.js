@@ -8,8 +8,9 @@ if (typeof $request !== "undefined" && $request && $request.url && $request.head
   const h = $request.headers;
   const cookie = h.Cookie || h.cookie;
   if (cookie && cookie.length > 50 && $persistentStore.read(KEY) !== cookie) {
+    const first = !$persistentStore.read(KEY);
     $persistentStore.write(cookie, KEY);
-    $notification.post("星动日库存查询", "cookie 已更新", "每天10:00查库存提醒");
+    if (first) $notification.post("星动日库存查询", "cookie 已抓取", "每天10:00查库存提醒");
   }
   $done({});
 } else {
