@@ -4,7 +4,7 @@
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
-http-request ^https://fwdt\.shszgh\.cn/fwdt-wechat-xc/api/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/sgs-signin.js, requires-body=false, timeout=300, tag=申公社抓token签到
+http-request ^https://fwdt\.shszgh\.cn/fwdt-wechat-xc/api/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/sgs-signin-v2.js, requires-body=false, timeout=300, tag=申公社抓token签到
 
 [MitM]
 hostname = fwdt.shszgh.cn
