@@ -19,13 +19,12 @@ if (!cookie) {
 }
 // 网页版 Cookie 纠偏：kpn 改为 nebula 渠道
 cookie = cookie.replace(/kpn=[^;]*/i, "kpn=KUAISHOU_NEBULA");
-var headers = {
-  "Content-Type": "application/json",
-  "User-Agent": "Mozilla/5.0 (iPad; CPU OS 16_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ksNebula/14.10.30.4489",
-  "Referer": "https://nebula.kuaishou.com/games/lucky-duck/home?layoutType=4&source=TASK",
-  "Cookie": cookie,
-  "X-KS-Auto": "1"
-};
+var capturedAuth = readJSON("ks-auth-nebula_kuaishou_com") || readJSON("ks-auth") || {};
+var headers = {};
+Object.keys(capturedAuth.headers || {}).forEach(function (k) { headers[k] = capturedAuth.headers[k]; });
+if (!headers.cookie && cookie) headers.cookie = cookie;
+if (!headers["content-type"]) headers["content-type"] = "application/json";
+headers["x-ks-auto"] = "1";
 function req(path, method, body) {
   return new Promise(function (resolve) {
     var fn = method === "GET" ? $httpClient.get : $httpClient.post;
@@ -107,16 +106,16 @@ function main() {
     return req("statusRefresh", "GET");
   }).then(function (st) {
     var d = (st.json && st.json.data) || {};
-    var signTpl2 = (readJSON("ks-templates") || [])
-      .filter(function (t) { return /luckyDuck\/signIn\/report/.test(t.url); })[0];
-    var q = signTpl2 && signTpl2.query ? "?" + signTpl2.query : "";
+    var feedTpl = (readJSON("ks-templates") || [])
+      .filter(function (t) { return t.kind === "feed"; })[0];
+    var feedUrl = feedTpl ? feedTpl.url + (feedTpl.query ? "?" + feedTpl.query : "") : "feed";
     var fed = 0;
     function feedOnce() {
       if (d.awardFeedingRemainingTimes <= 0 || d.feedAmount < 100 || fed >= 8) {
         if (fed) log("喂食：成功 " + fed + " 次");
         return Promise.resolve();
       }
-      return req("feed" + q, "GET").then(function (fr) {
+      return req(feedUrl, "GET").then(function (fr) {
         var fj = fr.json || {};
         if (fj.result !== 1) { log("喂食：失败 " + (fj.error_msg || fj.result || fr.status)); return null; }
         fed++;
