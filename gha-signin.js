@@ -35,6 +35,8 @@ function main() {
   for (var h in auth.headers) headers[h] = auth.headers[h];
   headers["X-GHA-Auto"] = "1";
   var jobs = [];
+  var feed = readJSON("gha-feed-template");
+  function buildJobs() {
   templates.forEach(function (t) {
     if (t.kind === "like") {
       var pool = readJSON("gha-content-ids") || [];
@@ -53,6 +55,7 @@ function main() {
       jobs.push({ kind: t.kind, url: t.url, body: t.body || "{}" });
     }
   });
+  }
   var results = [], i = 0;
   function next() {
     if (i >= jobs.length) {
@@ -78,6 +81,16 @@ function main() {
       next();
     });
   }
-  next();
+  if (feed && feed.url) {
+    $httpClient.post({ url: feed.url, headers: headers, body: feed.body || "{}", timeout: 15000 }, function (err, resp, data) {
+      if (!err && data) {
+        var ids = data.match(/\d{16,}/g) || [];
+        var pool = readJSON("gha-content-ids") || [];
+        ids.forEach(function (id) { if (pool.indexOf(id) < 0) pool.push(id); });
+        $persistentStore.write(JSON.stringify(pool.slice(-200)), "gha-content-ids");
+      }
+      buildJobs(); next();
+    });
+  } else { buildJobs(); next(); }
 }
 try { main(); } catch (e) { $done({}); }

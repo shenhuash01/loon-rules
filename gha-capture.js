@@ -25,6 +25,15 @@ try {
         if (pool.indexOf(idm[1]) < 0) { pool.push(idm[1]); $persistentStore.write(JSON.stringify(pool.slice(-200)), "gha-content-ids"); }
       } catch (e) {}
     }
+    if (/circlecontent\/page/.test(path) && method === "POST") {
+      $persistentStore.write(JSON.stringify({ url: url, method: method, body: $request.body || "", ts: Date.now() }), "gha-feed-template");
+      var keep0 = {};
+      for (var n0 in lower) { if (!/^(host|content-length|connection|accept-encoding)$/.test(n0)) keep0[n0] = lower[n0]; }
+      var old0 = null;
+      try { old0 = JSON.parse($persistentStore.read("gha-auth") || "null"); } catch (e) {}
+      if (old0 && old0.headers) for (var m0 in old0.headers) if (!keep0[m0]) keep0[m0] = old0.headers[m0];
+      $persistentStore.write(JSON.stringify({ headers: keep0, ts: Date.now() }), "gha-auth");
+    }
     var isSignin = /(sign|check_?in|clock|punch|attendance)/.test(path);
     var isTask = /(task|mission|quest|daily|point|score|integral|reward|claim|receive|collect|like|praise|comment|follow|activity|welfare|growth|coin|bonus|award|grant|unlock|finish|complete|completion)/.test(path);
     var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend|find|tab|fetch|share|commentnum|checkisenable|callback|memberintegral|member_action)/.test(path);
