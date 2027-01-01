@@ -44,7 +44,7 @@ function main() {
     if (t.kind === "like") {
       var pool = readJSON("gha-content-ids") || [];
       var liked = readJSON("gha-liked-ids") || [];
-      var fresh = pool.filter(function (id) { return liked.indexOf(id) < 0; }).slice(0, 5);
+      var fresh = pool.filter(function (id) { return liked.indexOf(id) < 0; }).slice(0, 20);
       var base = {};
       try { base = JSON.parse(t.body || "{}"); } catch (e) {}
       fresh.forEach(function (id) {
@@ -80,6 +80,7 @@ function main() {
       finishDone(); return;
     }
     var job = jobs[i++];
+    if (job.kind === "like" && results.filter(function (r) { return r.kind === "like" && r.ok; }).length >= 5) { next(); return; }
     if (!job.url) { results.push({ kind: job.kind, status: 0, ok: false, msg: "" }); next(); return; }
     var jobHeaders = headers;
     var hostAuth = readJSON("gha-auth-" + job.url.replace(/^https?:\/\//, "").split("/")[0].replace(/[^A-Za-z0-9]/g, "_"));
@@ -93,7 +94,8 @@ function main() {
     if (job.method !== "GET") opt.body = job.body;
     fn(opt, function (err, resp, data) {
       var status = err ? 0 : (resp && resp.status) || 0;
-      if (job.kind === "like" && status === 200 && /点赞成功/.test(data || "")) {
+      if (job.kind === "like" && status === 200) {
+        // 成功或已点过（取消点赞）都记入已处理，避免明天重复点同一帖
         var liked = readJSON("gha-liked-ids") || [];
         if (liked.indexOf(job.likeId) < 0) liked.push(job.likeId);
         $persistentStore.write(JSON.stringify(liked.slice(-500)), "gha-liked-ids");
