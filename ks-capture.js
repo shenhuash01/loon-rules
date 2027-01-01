@@ -40,7 +40,7 @@ else {
   var isQuery = /list|info|query|detail|config|status|balance|home|feed|recommend/.test(p);
   var isDuckFeed = /luckyDuck\/feed$/.test(path);
   if (isDuckFeed) kind = "feed";
-  if (kind && (method === "POST" || isDuckFeed) && !isQuery) {
+  if (kind && (method === "POST" || isDuckFeed) && (!isQuery || isDuckFeed)) {
     var templates = readJSON("ks-templates") || [];
     var key = kind + "|" + host + path;
     var exists = templates.some(function (t) { return t.key === key; });
