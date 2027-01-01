@@ -70,7 +70,14 @@ function main() {
     }
     var job = jobs[i++];
     if (!job.url) { results.push({ kind: job.kind, status: 0 }); next(); return; }
-    $httpClient.post({ url: job.url, headers: headers, body: job.body, timeout: 15000 }, function (err, resp, data) {
+    var jobHeaders = headers;
+    var hostAuth = readJSON("gha-auth-" + job.url.replace(/^https?:\/\//, "").split("/")[0].replace(/[^A-Za-z0-9]/g, "_"));
+    if (hostAuth && hostAuth.headers) {
+      jobHeaders = {};
+      for (var hh in hostAuth.headers) jobHeaders[hh] = hostAuth.headers[hh];
+      jobHeaders["X-GHA-Auto"] = "1";
+    }
+    $httpClient.post({ url: job.url, headers: jobHeaders, body: job.body, timeout: 15000 }, function (err, resp, data) {
       var status = err ? 0 : (resp && resp.status) || 0;
       if (job.kind === "like" && status === 200 && /点赞成功/.test(data || "")) {
         var liked = readJSON("gha-liked-ids") || [];

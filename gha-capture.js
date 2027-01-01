@@ -55,6 +55,8 @@ try {
       try { old = JSON.parse($persistentStore.read("gha-auth") || "null"); } catch (e) {}
       if (old && old.headers) for (var n in old.headers) if (!keep[n]) keep[n] = old.headers[n];
       $persistentStore.write(JSON.stringify({ headers: keep, ts: Date.now() }), "gha-auth");
+      var hostKey = "gha-auth-" + url.replace(/^https?:\/\//, "").split("/")[0].replace(/[^A-Za-z0-9]/g, "_");
+      $persistentStore.write(JSON.stringify({ headers: keep, ts: Date.now() }), hostKey);
       if (!existed && typeof $notification !== "undefined")
         $notification.post("广汽本田签到", kind === "signin" ? "已学到签到接口" : kind === "like" ? "已学到点赞接口" : "已学到日常任务接口", "之后每天定时自动执行，登录态只存手机本地。");
     }
