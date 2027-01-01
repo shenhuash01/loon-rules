@@ -45,7 +45,7 @@ function main() {
     notify("夸克网盘 ⚠️", "签到：参数不全", "打开夸克网盘页一次重新学接口");
     finishDone(); return;
   }
-  var qs = keep.map(function (k) { return k + "=" + params[k]; }).join("&");
+  var qs = "pr=ucpro&fr=android&" + keep.map(function (k) { return k + "=" + params[k]; }).join("&");
   var headers = {};
   if (auth && auth.headers) for (var h in auth.headers) headers[h] = auth.headers[h];
   headers["X-Quark-Auto"] = "1";
