@@ -5,8 +5,8 @@
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/[^\/]*\.(ghac\.cn|honda\.com\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-capture.js?v=20270101d") with tag="gha-capture", timeout=10, requires_body=true
-cron "20 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-signin.js?v=20270101d") with tag="gha-signin", timeout=60
+request if ${url} ~= /^https:\/\/[^\/]*\.(ghac\.cn|honda\.com\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-capture.js?v=20270102") with tag="gha-capture", timeout=10, requires_body=true
+cron "20 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-signin.js?v=20270102") with tag="gha-signin", timeout=60
 
 [Mitm]
 hostname = *.ghac.cn, *.honda.com.cn

@@ -23,8 +23,11 @@ function notify(title, subtitle, body) {
   });
 }
 function main() {
+  var seenLike = false;
   var templates = (readJSON("gha-templates") || []).filter(function (t) {
-    return t.method === "POST" && !/(find|query|fetch|share|callback|memberintegral|member_action)/i.test(t.url);
+    if (!((t.method === "POST" || t.kind === "signin") && !/(find|query|fetch|share|callback|memberintegral|member_action)/i.test(t.url))) return false;
+    if (t.kind === "like") { if (seenLike) return false; seenLike = true; }
+    return true;
   });
   var auth = readJSON("gha-auth");
   if (!templates.length || !auth || !auth.headers) {
@@ -52,7 +55,7 @@ function main() {
       });
       if (!fresh.length) jobs.push({ kind: "like-none", url: "", body: "" });
     } else {
-      jobs.push({ kind: t.kind, url: t.url, body: t.body || "{}" });
+      jobs.push({ kind: t.kind, url: t.url, body: t.body || "{}", method: t.method });
     }
   });
   }
@@ -84,7 +87,10 @@ function main() {
       for (var hh in hostAuth.headers) jobHeaders[hh] = hostAuth.headers[hh];
       jobHeaders["X-GHA-Auto"] = "1";
     }
-    $httpClient.post({ url: job.url, headers: jobHeaders, body: job.body, timeout: 15000 }, function (err, resp, data) {
+    var fn = job.method === "GET" ? $httpClient.get : $httpClient.post;
+    var opt = { url: job.url, headers: jobHeaders, timeout: 15000 };
+    if (job.method !== "GET") opt.body = job.body;
+    fn(opt, function (err, resp, data) {
       var status = err ? 0 : (resp && resp.status) || 0;
       if (job.kind === "like" && status === 200 && /点赞成功/.test(data || "")) {
         var liked = readJSON("gha-liked-ids") || [];

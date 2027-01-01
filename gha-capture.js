@@ -37,7 +37,7 @@ try {
     var isSignin = /(sign|check_?in|clock|punch|attendance)/.test(path);
     var isTask = /(task|mission|quest|daily|point|score|integral|reward|claim|receive|collect|like|praise|comment|follow|activity|welfare|growth|coin|bonus|award|grant|unlock|finish|complete|completion)/.test(path);
     var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend|find|tab|fetch|share|commentnum|checkisenable|callback|memberintegral|member_action)/.test(path);
-    if ((isSignin || isTask) && !isQuery && method === "POST") {
+    if (((isSignin || isTask) && !isQuery && method === "POST") || /\/sign\/save/.test(path)) {
       var kind = isSignin ? "signin" : /\/like/.test(path) ? "like" : "task";
       var templates = [];
       try { templates = JSON.parse($persistentStore.read("gha-templates") || "[]"); } catch (e) {}
