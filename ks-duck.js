@@ -13,6 +13,10 @@ function parseArgument() {
   return { cookie: String(arg || "") };
 }
 var cookie = String(parseArgument().cookie || "").trim();
+if (!cookie) {
+  var captured = readJSON("ks-auth") || {};
+  cookie = String((captured.headers || {}).cookie || "").trim();
+}
 // 网页版 Cookie 纠偏：kpn 改为 nebula 渠道
 cookie = cookie.replace(/kpn=[^;]*/i, "kpn=KUAISHOU_NEBULA");
 var headers = {
