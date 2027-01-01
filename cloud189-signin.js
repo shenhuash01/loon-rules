@@ -168,6 +168,7 @@ function notify(title, body) {
 }
 function parseArgument() {
   var arg = typeof $argument !== "undefined" ? $argument : "";
+  if (Array.isArray(arg)) return { username: arg[0], password: arg[1] };
   if (arg && typeof arg === "object") return arg;
   var out = {};
   String(arg || "").split("&").forEach(function (pair) {
