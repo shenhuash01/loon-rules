@@ -23,10 +23,14 @@ try {
       if (lower["user-agent"] && !acct.ua) { acct.ua = lower["user-agent"]; changed = true; }
     }
     if (changed) {
-      var hadAuth = !!$persistentStore.read("ydyp-account");
+      var prev = null;
+      try { prev = JSON.parse($persistentStore.read("ydyp-account") || "null"); } catch (e) {}
       $persistentStore.write(JSON.stringify(acct), "ydyp-account");
-      if (typeof $notification !== "undefined")
-        $notification.post("移动云盘签到", hadAuth ? "凭据已更新" : "已捕获凭据",
+      // 只在首次捕获、或设备令牌新补齐时通知；日常 Authorization 轮换静默更新
+      var firstTime = !prev || !prev.Authorization;
+      var tokenNew = acct.deviceToken && !(prev && prev.deviceToken);
+      if ((firstTime || tokenNew) && typeof $notification !== "undefined")
+        $notification.post("移动云盘签到", tokenNew ? "凭据齐全" : "已捕获凭据",
           acct.deviceToken ? "Authorization 与设备令牌齐全，之后每天自动签到。" : "已抓 Authorization，再进签到页领一次云朵补设备令牌。");
     }
   }
