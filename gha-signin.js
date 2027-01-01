@@ -100,7 +100,7 @@ function main() {
       var ok = status === 200, msg = "";
       try {
         var parsed = JSON.parse(data || "{}");
-        if (parsed.success === false) ok = false;
+        if (parsed.success === false && !/已经签到|已签到/.test(parsed.message || "")) ok = false;
         msg = parsed.message || "";
         if (job.kind === "like" && !/点赞成功/.test(msg)) ok = false;
       } catch (e) {}
