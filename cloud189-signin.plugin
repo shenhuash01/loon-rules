@@ -1,0 +1,12 @@
+#!name=天翼云盘签到 · Cloud189 Signin
+#!desc=按 lansepeach/Cloud189Checkin（cloud189-sdk）登录流程移植：每天 08:50 用户名密码登录签到领空间 + 容量查询，token 缓存手机本地自动续期。账号密码在插件参数里填，只存手机本地，不进仓库；结果经自建 Bark 推送。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-02
+
+[Argument]
+username = input, "", tag = "用户名", desc = "天翼云盘手机号"
+password = input, "", tag = "密码", desc = "天翼云盘密码"
+
+[Script]
+cron "50 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cloud189-signin.js?v=20270102") with tag="cloud189-signin", timeout=120, argument="username={username}&password={password}"
