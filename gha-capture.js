@@ -1,7 +1,7 @@
 // gha-capture.js — 广汽本田签到/日常任务接口捕获 (Loon http-request)
-// 手动签到、做日常任务（浏览/点赞/分享/评论/领积分等）时记住接口模板与
-// 登录态，只存手机本地持久存储，不打印、不外传。
-// 模板键 gha-templates（数组），登录态键 gha-auth，诊断键 gha-recent-paths。
+// 手动签到、做日常任务时记住接口模板与登录态，只存手机本地，不外传。
+// 点赞是开关式接口（重复点会取消），另从帖子页请求里收集帖子 id 池，
+// 定时脚本每天挑 5 个没点过的帖子点赞。
 try {
   var url = ($request && $request.url) || "";
   var method = (($request && $request.method) || "GET").toUpperCase();
@@ -17,11 +17,19 @@ try {
       recent.unshift({ m: method, p: path.replace(/^https?:\/\//, ""), ts: Date.now() });
       $persistentStore.write(JSON.stringify(recent.slice(0, 80)), "gha-recent-paths");
     } catch (e) {}
+    // 收集帖子 id（纯数字长 id），供每日点赞挑新帖子
+    var idm = url.match(/circlecontent\/(?:share\/fetch|checkIsEnable)\/(\d{10,})/);
+    if (idm) {
+      try {
+        var pool = JSON.parse($persistentStore.read("gha-content-ids") || "[]");
+        if (pool.indexOf(idm[1]) < 0) { pool.push(idm[1]); $persistentStore.write(JSON.stringify(pool.slice(-200)), "gha-content-ids"); }
+      } catch (e) {}
+    }
     var isSignin = /(sign|check_?in|clock|punch|attendance)/.test(path);
-    var isTask = /(task|mission|quest|daily|point|score|integral|reward|claim|receive|collect|browse|read|view|like|praise|share|comment|follow|activity|welfare|growth|coin|bonus|award|grant|unlock|finish|complete|done)/.test(path);
-    var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend|find|tab)/.test(path);
-    if ((isSignin || isTask) && !isQuery) {
-      var kind = isSignin ? "signin" : "task";
+    var isTask = /(task|mission|quest|daily|point|score|integral|reward|claim|receive|collect|like|praise|comment|follow|activity|welfare|growth|coin|bonus|award|grant|unlock|finish|complete|completion)/.test(path);
+    var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend|find|tab|fetch|share|commentnum|checkisenable|callback|memberintegral|member_action)/.test(path);
+    if ((isSignin || isTask) && !isQuery && method === "POST") {
+      var kind = isSignin ? "signin" : /\/like/.test(path) ? "like" : "task";
       var templates = [];
       try { templates = JSON.parse($persistentStore.read("gha-templates") || "[]"); } catch (e) {}
       var sig = method + " " + path;
@@ -39,7 +47,7 @@ try {
       if (old && old.headers) for (var n in old.headers) if (!keep[n]) keep[n] = old.headers[n];
       $persistentStore.write(JSON.stringify({ headers: keep, ts: Date.now() }), "gha-auth");
       if (!existed && typeof $notification !== "undefined")
-        $notification.post("广汽本田签到", kind === "signin" ? "已学到签到接口" : "已学到日常任务接口", "之后每天定时自动执行，登录态只存手机本地。");
+        $notification.post("广汽本田签到", kind === "signin" ? "已学到签到接口" : kind === "like" ? "已学到点赞接口" : "已学到日常任务接口", "之后每天定时自动执行，登录态只存手机本地。");
     }
   }
 } catch (e) {}
