@@ -1,0 +1,12 @@
+#!name=移动云盘签到任务 · Yun139 Signin
+#!desc=每天 08:40 自动签到领云朵并执行任务中心任务。首次使用进移动云盘「签到领云朵」页手动签到一次、任务各做一次，脚本记住接口模板与登录态（只存手机本地，不外传），之后每天自动执行，结果经自建 Bark 推送。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-01
+
+[Script]
+request if ${url} ~= /^https:\/\/[^\/]*\.(139\.com|feixin\.10086\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101") with tag="yun139-capture", timeout=10, requires_body=true
+cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101") with tag="yun139-signin", timeout=60
+
+[Mitm]
+hostname = *.139.com, *.feixin.10086.cn
