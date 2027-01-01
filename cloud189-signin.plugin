@@ -5,8 +5,8 @@
 #!date=2027-01-02
 
 [Argument]
-username = input, "", tag = "用户名", desc = "天翼云盘手机号"
-password = input, "", tag = "密码", desc = "天翼云盘密码"
+username = input,"",type=string,tag=用户名,desc=天翼云盘手机号
+password = input,"",type=string,tag=密码,desc=天翼云盘密码
 
 [Script]
-cron "50 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cloud189-signin.js?v=20270102") with tag="cloud189-signin", timeout=120, argument="username={username}&password={password}"
+cron "50 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cloud189-signin.js?v=20270102", {${username},${password}}) with tag="cloud189-signin", timeout=120
