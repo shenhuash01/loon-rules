@@ -1,12 +1,14 @@
 #!name=移动云盘签到任务 · Yun139 Signin
-#!desc=改自 TomCatXue/MyCookieCenter 的 ydyp.js sign 模式：每天 08:40 自动签到领云朵、做任务中心任务、领翻倍/复活卡/膨胀/备份奖励。首次使用打开移动云盘 App 抓 Authorization，再进签到页领一次云朵补设备令牌；凭据只存手机本地，不外传，结果经自建 Bark 推送。
+#!desc=改自 TomCatXue/MyCookieCenter 的 ydyp.js sign 模式：每天 08:40 自动签到领云朵、做任务中心任务、领翻倍/复活卡/膨胀/备份奖励。首次使用打开移动云盘 App 抓 Authorization，再进签到页领一次云朵补设备令牌；凭据只存手机本地，不外传，结果经自建 Bark 推送；每天 00:00/10:00/16:00 查询抢兑库存并提醒，兑换需在 App 手动完成。
 #!author=shenhuash01
 #!homepage=https://github.com/shenhuash01/loon-rules
 #!date=2027-01-01
 
 [Script]
 request if ${url} ~= /^https:\/\/(user-njs\.yun\.139\.com\/user\/|[^\/]*\.mcloud\.139\.com\/.*receivev3)/i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101e") with tag="yun139-capture", timeout=10, requires_body=true
-cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101e") with tag="yun139-signin", timeout=120
+cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270102a") with tag="yun139-signin", timeout=120
+
+cron "0 0,10,16 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270102a", "exchange-watch") with tag="移动云盘抢兑库存", timeout=60
 
 [Mitm]
 hostname = user-njs.yun.139.com, mrp.mcloud.139.com, *.139.com, *.feixin.10086.cn
