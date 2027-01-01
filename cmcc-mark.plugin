@@ -4,8 +4,8 @@
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
-http-request ^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v6.js, requires-body=true, timeout=60, tag=移动签到抓票据
-cron "0 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v6.js, argument="mode=checkin", timeout=60, tag=移动签到有礼
+http-request ^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v7.js, requires-body=true, timeout=60, tag=移动签到抓票据
+cron "0 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-mark-v7.js, argument="mode=checkin", timeout=60, tag=移动签到有礼
 
 [MitM]
 hostname = wx.10086.cn
