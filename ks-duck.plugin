@@ -1,0 +1,16 @@
+#!name=快手极速版招财鸭 · Kuaishou Duck
+#!desc=招财鸭集鸭蛋：每天多次签到/收饲料仓/领饲料雨/状态查询，结果 Bark 推送。Cookie 在插件参数里填（nebula.kuaishou.com 请求的完整 Cookie），只存手机本地，不进仓库。喂食接口捕获学习中：打开招财鸭页面喂食一次，脚本会学接口。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-02
+
+[Argument]
+cookie = input,"",type=string,tag=Cookie,desc=nebula 请求完整 Cookie
+
+[Script]
+request if ${url} ~= /^https?:\/\/nebula\.kuaishou\.com\/rest\/n\/encourage\/game\/luckyDuck\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-capture.js?v=20270102c") with tag="ks-duck-capture", timeout=10, requires_body=true
+cron "10 8,12,18,21 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-duck.js?v=20270102,tag=ks-duck,timeout=120,argument=[{cookie}]
+cron "0 20 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-duck.js?v=20270102,tag=ks-duck-rain,timeout=120,argument=[{cookie}]
+
+[Mitm]
+hostname = nebula.kuaishou.com
