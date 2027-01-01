@@ -1,0 +1,12 @@
+#!name=夸克网盘签到 · Quark Signin
+#!desc=每天 08:30 自动签到领空间。首次使用打开夸克网盘签到/领空间页一次，脚本记住接口模板与登录态（只存手机本地，不外传），之后每天自动签到，结果经自建 Bark 推送。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-01
+
+[Script]
+request if ${url} ~= /^https:\/\/drive-m\.quark\.cn(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-capture.js?v=20270101") with tag="quark-capture", timeout=10, requires_body=true
+cron "30 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-signin.js?v=20270101") with tag="quark-signin", timeout=60
+
+[Mitm]
+hostname = drive-m.quark.cn
