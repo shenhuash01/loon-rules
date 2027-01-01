@@ -51,6 +51,7 @@ function main() {
         var b = {};
         for (var k in base) b[k] = base[k];
         b.id = id;
+        if (headers.customercode) b.customerCode = headers.customercode;
         jobs.push({ kind: "like", url: t.url, body: JSON.stringify(b), likeId: id });
       });
       if (!fresh.length) jobs.push({ kind: "like-none", url: "", body: "" });
