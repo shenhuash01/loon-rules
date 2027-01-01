@@ -59,17 +59,19 @@ function main() {
   var results = [], i = 0;
   function next() {
     if (i >= jobs.length) {
-      var ok = results.filter(function (r) { return r.status === 200; }).length;
-      var likes = results.filter(function (r) { return r.kind === "like" && r.status === 200; }).length;
-      notify("广汽本田签到", "完成 " + ok + "/" + results.length + "，点赞 " + likes + "/5",
-        results.map(function (r) {
-          return (r.kind === "signin" ? "签到" : r.kind === "like" ? "点赞" : r.kind === "like-none" ? "点赞无新帖子" : "任务") +
-            (r.status ? " HTTP " + r.status : "");
-        }).join("，"));
+      var likes = results.filter(function (r) { return r.kind === "like" && r.ok; }).length;
+      var lines = [];
+      var sign = results.filter(function (r) { return r.kind === "signin"; })[0];
+      lines.push("签到：" + (sign ? (sign.ok ? "成功" : "失败" + (sign.msg ? "（" + sign.msg + "）" : "")) : "未学到，明天手动签一次"));
+      lines.push("点赞：" + likes + "/5" + (likes < 5 ? "（没点满，明天再试）" : ""));
+      var tasks = results.filter(function (r) { return r.kind === "task"; });
+      if (tasks.length) lines.push("日常任务：" + tasks.filter(function (r) { return r.ok; }).length + "/" + tasks.length + " 完成");
+      var allOk = likes === 5 && (!sign || sign.ok) && tasks.every(function (r) { return r.ok; });
+      notify("广汽本田" + (allOk ? " ✅" : " ⚠️"), lines[0], lines.slice(1).join("\n"));
       finishDone(); return;
     }
     var job = jobs[i++];
-    if (!job.url) { results.push({ kind: job.kind, status: 0 }); next(); return; }
+    if (!job.url) { results.push({ kind: job.kind, status: 0, ok: false, msg: "" }); next(); return; }
     var jobHeaders = headers;
     var hostAuth = readJSON("gha-auth-" + job.url.replace(/^https?:\/\//, "").split("/")[0].replace(/[^A-Za-z0-9]/g, "_"));
     if (hostAuth && hostAuth.headers) {
@@ -84,7 +86,14 @@ function main() {
         if (liked.indexOf(job.likeId) < 0) liked.push(job.likeId);
         $persistentStore.write(JSON.stringify(liked.slice(-500)), "gha-liked-ids");
       }
-      results.push({ kind: job.kind, status: status });
+      var ok = status === 200, msg = "";
+      try {
+        var parsed = JSON.parse(data || "{}");
+        if (parsed.success === false) ok = false;
+        msg = parsed.message || "";
+        if (job.kind === "like" && !/点赞成功/.test(msg)) ok = false;
+      } catch (e) {}
+      results.push({ kind: job.kind, status: status, ok: ok, msg: msg });
       next();
     });
   }
