@@ -29,7 +29,8 @@ var headers = {
 function req(path, method, body) {
   return new Promise(function (resolve) {
     var fn = method === "GET" ? $httpClient.get : $httpClient.post;
-    fn({ url: API + path, headers: headers, body: body || "", timeout: 20000 },
+    var url = path.indexOf("http") === 0 ? path : API + path;
+    fn({ url: url, headers: headers, body: body || "", timeout: 20000 },
       function (err, resp, data) {
         var j = null;
         try { j = JSON.parse(data || "{}"); } catch (e) {}
@@ -60,7 +61,12 @@ function main() {
     finishDone();
     return;
   }
-  req("signIn/report", "POST", "{}").then(function (sign) {
+  var templates = readJSON("ks-templates") || [];
+  var signTpl = templates.filter(function (t) { return /luckyDuck\/signIn\/report/.test(t.url); })[0];
+  var signReq = signTpl
+    ? req(signTpl.url + (signTpl.query ? "?" + signTpl.query : ""), "POST", signTpl.body || "{}")
+    : req("signIn/report", "POST", "{}");
+  signReq.then(function (sign) {
     var sj = sign.json || {};
     if (sj.result === 1) log("签到：成功 +" + ((sj.data && sj.data.amount) || 0));
     else if (sj.result === 102802) log("签到：今天已签到");
@@ -97,6 +103,30 @@ function main() {
         " 开，" + fr.pkgAmount + " 包");
     }
     return null;
+  }).then(function () {
+    return req("statusRefresh", "GET");
+  }).then(function (st) {
+    var d = (st.json && st.json.data) || {};
+    var signTpl2 = (readJSON("ks-templates") || [])
+      .filter(function (t) { return /luckyDuck\/signIn\/report/.test(t.url); })[0];
+    var q = signTpl2 && signTpl2.query ? "?" + signTpl2.query : "";
+    var fed = 0;
+    function feedOnce() {
+      if (d.awardFeedingRemainingTimes <= 0 || d.feedAmount < 100 || fed >= 8) {
+        if (fed) log("喂食：成功 " + fed + " 次");
+        return Promise.resolve();
+      }
+      return req("feed" + q, "GET").then(function (fr) {
+        var fj = fr.json || {};
+        if (fj.result !== 1) { log("喂食：失败 " + (fj.error_msg || fj.result || fr.status)); return null; }
+        fed++;
+        return req("statusRefresh", "GET").then(function (st2) {
+          d = (st2.json && st2.json.data) || d;
+          return feedOnce();
+        });
+      });
+    }
+    return feedOnce();
   }).then(function () {
     return req("statusRefresh", "GET");
   }).then(function (fin) {
