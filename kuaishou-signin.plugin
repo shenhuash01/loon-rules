@@ -1,0 +1,12 @@
+#!name=快手极速版任务 · Kuaishou Signin
+#!desc=捕获学习版：打开快手极速版手动签到/开宝箱/看广告一次，脚本记住接口模板（只存手机本地），之后每天多次自动重放，结果经自建 Bark 推送。仓库无凭据。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-02
+
+[Script]
+request if ${url} ~= /^https?:\/\/[^\/]*\.(kuaishou\.com|kuaishoupay\.com|gifshow\.com|yximgs\.com|kwai\.net)\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-capture.js?v=20270102") with tag="ks-capture", timeout=10, requires_body=true
+cron "15 9,13,19 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-signin.js?v=20270102") with tag="ks-signin", timeout=120
+
+[Mitm]
+hostname = *.kuaishou.com, *.gifshow.com, *.kwai.net
