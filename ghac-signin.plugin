@@ -1,0 +1,12 @@
+#!name=广汽本田签到任务 · GHA Signin
+#!desc=每天 08:20 自动签到并执行日常任务。首次使用在广汽本田 App 手动签到一次、把日常任务（浏览/点赞/分享/评论/领积分等）各做一次，脚本记住接口模板与登录态（只存手机本地，不外传），之后每天自动执行，结果经自建 Bark 推送。
+#!author=shenhuash01
+#!homepage=https://github.com/shenhuash01/loon-rules
+#!date=2027-01-01
+
+[Script]
+request if ${url} ~= /^https:\/\/[^\/]*\.(ghac\.cn|honda\.com\.cn)\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-capture.js") with tag="gha-capture", timeout=10, requires_body=true
+cron "20 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-signin.js") with tag="gha-signin", timeout=60
+
+[Mitm]
+hostname = *.ghac.cn, *.honda.com.cn
