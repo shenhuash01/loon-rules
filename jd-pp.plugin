@@ -1,0 +1,11 @@
+#!name=京东一键保价
+#!desc=打开京东客户服务点一次一键价保抓取请求，之后每天9:30自动保价。须开启MitM并信任证书。
+#!author=Tony
+#!homepage=https://github.com/shenhuash01/loon-rules
+
+[Script]
+http-request ^https://api\.m\.jd\.com/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp.js, requires-body=true, tag=京东保价抓请求
+cron "30 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp.js, timeout=60, tag=京东一键保价
+
+[MitM]
+hostname = api.m.jd.com
