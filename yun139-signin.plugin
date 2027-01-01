@@ -1,12 +1,12 @@
 #!name=移动云盘签到任务 · Yun139 Signin
-#!desc=每天 08:40 自动签到领云朵并执行任务中心任务。首次使用进移动云盘「签到领云朵」页手动签到一次、任务各做一次，脚本记住接口模板与登录态（只存手机本地，不外传），之后每天自动执行，结果经自建 Bark 推送。
+#!desc=改自 TomCatXue/MyCookieCenter 的 ydyp.js sign 模式：每天 08:40 自动签到领云朵、做任务中心任务、领翻倍/复活卡/膨胀/备份奖励。首次使用打开移动云盘 App 抓 Authorization，再进签到页领一次云朵补设备令牌；凭据只存手机本地，不外传，结果经自建 Bark 推送。
 #!author=shenhuash01
 #!homepage=https://github.com/shenhuash01/loon-rules
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/[^\/]*\.(139\.com|feixin\.10086\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101b") with tag="yun139-capture", timeout=10, requires_body=true
-cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101b") with tag="yun139-signin", timeout=60
+request if ${url} ~= /^https:\/\/(user-njs\.yun\.139\.com\/user\/|mrp\.mcloud\.139\.com\/.*receivev3)/i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101c") with tag="yun139-capture", timeout=10, requires_body=true
+cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101c") with tag="yun139-signin", timeout=120
 
 [Mitm]
-hostname = *.139.com, *.feixin.10086.cn
+hostname = user-njs.yun.139.com, mrp.mcloud.139.com, *.139.com, *.feixin.10086.cn
