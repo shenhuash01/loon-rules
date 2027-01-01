@@ -19,8 +19,8 @@ try {
     } catch (e) {}
     var isSignin = /(sign|check_?in|clock|punch|attendance)/.test(path);
     var isTask = /(task|mission|quest|daily|point|score|integral|reward|claim|receive|collect|browse|read|view|like|praise|share|comment|follow|activity|welfare|growth|coin|bonus|award|grant|unlock|finish|complete|done)/.test(path);
-    var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend)/.test(path);
-    if ((isSignin || isTask) && (method === "POST" || method === "PUT" || !isQuery)) {
+    var isQuery = /(list|info|detail|query|status|home|index|config|banner|recommend|find|tab)/.test(path);
+    if ((isSignin || isTask) && !isQuery) {
       var kind = isSignin ? "signin" : "task";
       var templates = [];
       try { templates = JSON.parse($persistentStore.read("gha-templates") || "[]"); } catch (e) {}
