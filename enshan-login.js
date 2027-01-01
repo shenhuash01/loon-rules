@@ -11,10 +11,32 @@
   const SESSION="enshan.login.session.v1", DAY="enshan.login.day.v1";
   const CAPTURE=/^https:\/\/www\.right\.com\.cn\/forum\/home\.php\?mod=spacecp&ac=credit&(?:op=(?:log|rule|base)|showcredit=1)$/i;
   let ended=false;
+  function barkTarget(){
+    const arg=typeof $argument!=="undefined"&&$argument&&typeof $argument==="object"?$argument:{};
+    const raw=typeof arg.bark_url==="string"?arg.bark_url.trim():"";
+    if(!raw||raw==="未配置")return "";
+    // 完整模板以 /title/body?group=...&ttl=... 结尾；明文 HTTP 仅允许 Tailscale CGNAT 私有地址。
+    const m=/^(https?):\/\/([A-Za-z0-9.-]+)(?::([0-9]{1,5}))?\/[A-Za-z0-9_-]+\/title\/body\?group=[A-Za-z0-9_.-]+&ttl=[0-9]{1,6}$/.exec(raw);
+    if(!m)return "";
+    if(m[1]==="http"&&!/^100\.(?:6[4-9]|[789][0-9]|1[01][0-9]|12[0-7])\.(?:[0-9]{1,3})\.(?:[0-9]{1,3})$/.test(m[2]))return "";
+    if(m[3]&&(Number(m[3])<1||Number(m[3])>65535))return "";
+    return raw;
+  }
   function finish(msg, pass, notify=true) {
     if(ended)return; ended=true;
     if(msg){console.log(TITLE+"："+msg);if(notify){try{$notification.post(TITLE,"",msg,{openUrl:PAGE});}catch(_){}}}
-    if(pass)$done({});else $done();
+    // 仅定时任务或手动 Bark 测试推送；浏览器抓取会话时绝不发送网络通知。
+    const target=!pass&&notify&&msg?barkTarget():"";
+    if(!target){if(pass)$done({});else $done();return;}
+    const url=target.replace("/title/body?", "/"+encodeURIComponent(TITLE)+"/"+encodeURIComponent(msg)+"?");
+    try{
+      $httpClient.get({url,timeout:5000,node:"DIRECT","auto-redirect":false,"auto-cookie":false,insecure:false},(err,res,body)=>{
+        let ok=false;
+        try{const j=JSON.parse(String(body||""));ok=!err&&Number(res&&res.status)===200&&Number(j.code)===200;}catch(_){}
+        console.log(TITLE+"："+(ok?"Bark推送成功":"Bark推送未确认（不重试）"));
+        $done();
+      });
+    }catch(_){console.log(TITLE+"：Bark推送未确认（不重试）");$done();}
   }
   function header(h,name){const k=Object.keys(h||{}).find(k=>k.toLowerCase()===name.toLowerCase());return k&&typeof h[k]==="string"?h[k]:"";}
   function day(){return new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
@@ -91,6 +113,10 @@
   }
   try{
     if(typeof $request!=="undefined"&&typeof $response!=="undefined")capture();
+    else if(typeof $script!=="undefined"&&$script.name==="恩山-Bark测试"){
+      if(!barkTarget())return finish("Bark链接尚未正确配置。");
+      finish("Bark通知测试：此消息不执行签到。");
+    }
     else if(typeof $argument!=="undefined"&&$argument==="clear"){$persistentStore.write(undefined,SESSION);finish("已清除本机登录会话，保留当日检查记录。");}
     else run();
   }catch(_){finish("脚本异常，未核实奖励；不会自动重试。",typeof $response!=="undefined");}
