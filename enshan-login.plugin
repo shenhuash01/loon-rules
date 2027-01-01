@@ -1,0 +1,15 @@
+#!name=恩山论坛每日登录
+#!desc=每日08:25访问积分记录并核实1恩山币奖励；仅论坛本人登录会话，遇人机验证即停止，无旧版签到接口。
+#!author=Local
+#!homepage=https://www.right.com.cn/forum/
+#!category=签到
+#!date=2027-01-01
+
+[Script]
+response if ${url} ~= /^https:\/\/www\.right\.com\.cn\/forum\/home\.php\?mod=spacecp&ac=credit&(?:op=(?:log|rule|base)|showcredit=1)$/i && ${request.method} == "GET" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/enshan-login.js") with tag="恩山-保存登录会话", requires_body=true, timeout=10
+cron "25 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/enshan-login.js") with tag="恩山论坛每日登录", timeout=30
+generic then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/enshan-login.js", "clear") with tag="恩山-清除登录会话", timeout=10
+
+[MITM]
+hostname = www.right.com.cn
+
