@@ -128,9 +128,9 @@ function main() {
     return feedOnce();
   }).then(function () {
     // 赚饲料任务：领已完成任务奖励
-    var rewardTpl = (readJSON("ks-templates") || [])
-      .filter(function (t) { return /luckyDuck\/taskReward/.test(t.url); })[0];
-    if (!rewardTpl) return null;
+    var rewardTpls = (readJSON("ks-templates") || [])
+      .filter(function (t) { return /luckyDuck\/taskReward/.test(t.url); });
+    if (!rewardTpls.length) return null;
     return req("getTaskList", "GET").then(function (tl) {
       var tasks = ((tl.json && tl.json.data) || {}).tasks || [];
       var claimable = tasks.filter(function (t) {
@@ -144,8 +144,11 @@ function main() {
           return Promise.resolve();
         }
         var task = claimable[idx];
-        return req(rewardTpl.url + (rewardTpl.query ? "?" + rewardTpl.query : ""), "POST",
-          JSON.stringify({ taskId: task.taskId })).then(function (cr) {
+        var tpl = rewardTpls.filter(function (t) {
+          try { return JSON.parse(t.body || "{}").taskId === task.taskId; } catch (e) { return false; }
+        })[0];
+        if (!tpl) { claimed.push(task.title + " 待手动领一次学模板"); return claimNext(idx + 1); }
+        return req(tpl.url + (tpl.query ? "?" + tpl.query : ""), "POST", tpl.body).then(function (cr) {
           var cj = cr.json || {};
           claimed.push(task.title + (cj.result === 1 ? " +" + task.prizeCount : " 失败" + (cj.error_msg || cj.result)));
           return claimNext(idx + 1);

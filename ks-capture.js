@@ -42,7 +42,7 @@ else {
   if (isDuckFeed) kind = "feed";
   if (kind && (method === "POST" || isDuckFeed) && (!isQuery || isDuckFeed)) {
     var templates = readJSON("ks-templates") || [];
-    var key = kind + "|" + host + path;
+    var key = kind + "|" + host + path + "|" + (typeof body === "string" ? body : "");
     var exists = templates.some(function (t) { return t.key === key; });
     if (!exists) {
       templates.push({ key: key, kind: kind, method: method, url: url.split("?")[0],
