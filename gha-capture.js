@@ -32,7 +32,7 @@ try {
       var kind = isSignin ? "signin" : /\/like/.test(path) ? "like" : "task";
       var templates = [];
       try { templates = JSON.parse($persistentStore.read("gha-templates") || "[]"); } catch (e) {}
-      var sig = method + " " + path;
+      var sig = method + " " + path + " " + (($request.body || "").slice(0, 120));
       var existed = templates.some(function (t) { return t.sig === sig; });
       templates = templates.filter(function (t) { return t.sig !== sig; });
       templates.push({ sig: sig, kind: kind, url: url, method: method, body: $request.body || "", ts: Date.now() });
