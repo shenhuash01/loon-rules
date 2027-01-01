@@ -60,13 +60,18 @@ function main() {
   function next() {
     if (i >= jobs.length) {
       var likes = results.filter(function (r) { return r.kind === "like" && r.ok; }).length;
-      var lines = [];
       var sign = results.filter(function (r) { return r.kind === "signin"; })[0];
-      lines.push("签到：" + (sign ? (sign.ok ? "成功" : "失败" + (sign.msg ? "（" + sign.msg + "）" : "")) : "未学到，明天手动签一次"));
-      lines.push("点赞：" + likes + "/5" + (likes < 5 ? "（没点满，明天再试）" : ""));
       var tasks = results.filter(function (r) { return r.kind === "task"; });
-      if (tasks.length) lines.push("日常任务：" + tasks.filter(function (r) { return r.ok; }).length + "/" + tasks.length + " 完成");
-      var allOk = likes === 5 && (!sign || sign.ok) && tasks.every(function (r) { return r.ok; });
+      var shareOk = tasks.length && tasks.every(function (r) { return r.ok; });
+      var browse = Math.min(likes, 2);
+      var points = (sign && sign.ok ? 1 : 0) + likes + (shareOk ? 5 : 0) + browse * 2;
+      var lines = [];
+      lines.push("签到：" + (sign ? (sign.ok ? "成功 +1分" : "失败" + (sign.msg ? "（" + sign.msg + "）" : "")) : "未学到，明天手动签一次"));
+      lines.push("点赞：" + likes + "/5" + (likes ? " +" + likes + "分" : ""));
+      lines.push("分享：" + (shareOk ? "完成 +5分" : "未完成"));
+      lines.push("浏览：" + browse + "/2" + (browse ? " +" + browse * 2 + "分" : ""));
+      lines.push("今日预计 +" + points + "分");
+      var allOk = likes === 5 && sign && sign.ok && shareOk;
       notify("广汽本田" + (allOk ? " ✅" : " ⚠️"), lines[0], lines.slice(1).join("\n"));
       finishDone(); return;
     }
