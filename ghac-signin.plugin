@@ -5,7 +5,7 @@
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/[^\/]*\.(ghac\.cn|honda\.com\.cn)\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-capture.js") with tag="gha-capture", timeout=10, requires_body=true
+request if ${url} ~= /^https:\/\/[^\/]*\.(ghac\.cn|honda\.com\.cn)(:[0-9]+)?//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-capture.js") with tag="gha-capture", timeout=10, requires_body=true
 cron "20 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/gha-signin.js") with tag="gha-signin", timeout=60
 
 [Mitm]
