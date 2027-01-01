@@ -37,9 +37,17 @@
     return matches.length===1 ? matches[0] : null;
   }
   function stock(p) {
-    const raw = p.surplusNum != null ? p.surplusNum : p.stockNum;
-    if (raw === '' || raw == null || !/^\d+$/.test(String(raw))) return null;
-    const n = Number(raw); return Number.isSafeInteger(n) ? n : null;
+    // 查询版返回 stock；兼容历史 surplusNum / stockNum。
+    // 多字段若冲突或格式异常，宁可不申请，不把未知库存当有库存。
+    const fields = ['stock', 'surplusNum', 'stockNum'].filter(k => p[k] != null && p[k] !== '');
+    if (!fields.length) return null;
+    const values = fields.map(k => {
+      const raw = p[k];
+      if ((typeof raw !== 'number' && typeof raw !== 'string') || !/^\d+$/.test(String(raw).trim())) return null;
+      const n = Number(raw);
+      return Number.isSafeInteger(n) && n >= 0 ? n : null;
+    });
+    return values.every(n => n !== null && n === values[0]) ? values[0] : null;
   }
   if (typeof $request !== 'undefined' && $request && typeof $request.url === 'string') {
     // 仅捕获活动库存请求；不拦截、不修改活动原始请求。
