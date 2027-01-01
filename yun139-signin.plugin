@@ -5,8 +5,8 @@
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/[^\/]*\.(139\.com|feixin\.10086\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101") with tag="yun139-capture", timeout=10, requires_body=true
-cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101") with tag="yun139-signin", timeout=60
+request if ${url} ~= /^https:\/\/[^\/]*\.(139\.com|feixin\.10086\.cn)(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101b") with tag="yun139-capture", timeout=10, requires_body=true
+cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101b") with tag="yun139-signin", timeout=60
 
 [Mitm]
 hostname = *.139.com, *.feixin.10086.cn

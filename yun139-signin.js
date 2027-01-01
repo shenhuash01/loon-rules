@@ -22,7 +22,7 @@ function notify(title, subtitle, body) {
   });
 }
 function main() {
-  var templates = readJSON("yun139-templates") || [];
+  var templates = (readJSON("yun139-templates") || []).filter(function (t) { return t.kind !== "query"; });
   var auth = readJSON("yun139-auth");
   if (!templates.length || !auth || !auth.headers) {
     notify("移动云盘 ⚠️", "签到：未学到接口", "打开移动云盘签到领云朵页、做一次任务即可学接口");
@@ -48,7 +48,10 @@ function main() {
     var src = hostAuth && hostAuth.headers ? hostAuth.headers : auth.headers;
     for (var h in src) headers[h] = src[h];
     headers["X-Yun139-Auto"] = "1";
-    $httpClient.post({ url: t.url, headers: headers, body: t.body || "{}", timeout: 15000 }, function (err, resp, data) {
+    var fn = t.method === "GET" ? $httpClient.get : $httpClient.post;
+    var opt = { url: t.url, headers: headers, timeout: 15000 };
+    if (t.method !== "GET") opt.body = t.body || "{}";
+    fn(opt, function (err, resp, data) {
       var status = err ? 0 : (resp && resp.status) || 0;
       var ok = status === 200;
       try {
