@@ -200,10 +200,12 @@ function main() {
         "&clientType=TELEANDROID&version=9.0.6&model=KB2000&sessionKey=" + sk,
       headers: { Referer: WEB_URL + "/web/main/" }
     }).then(function (sign) {
-      if (sign && (sign.isSign === true || sign.isSign === "true"))
-        log("签到：成功" + (sign.netdiskBonus ? " +" + sign.netdiskBonus + "MB" : ""));
+      if (sign && sign.netdiskBonus)
+        log("签到：成功 +" + sign.netdiskBonus + "MB");
+      else if (sign && (sign.isSign === true || sign.isSign === "true"))
+        log("签到：成功");
       else if (sign && sign.errorCode) log("签到：失败 " + (sign.errorMsg || sign.errorCode));
-      else log("签到：" + JSON.stringify(sign || {}).slice(0, 120));
+      else log("签到：今日已签到");
       return requestJson({
         url: WEB_URL + "/api/portal/getUserSizeInfo.action?sessionKey=" + sk,
         headers: { Referer: WEB_URL + "/web/main/" }
