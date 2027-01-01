@@ -127,6 +127,33 @@ function main() {
     }
     return feedOnce();
   }).then(function () {
+    // 赚饲料任务：领已完成任务奖励
+    var rewardTpl = (readJSON("ks-templates") || [])
+      .filter(function (t) { return /luckyDuck\/taskReward/.test(t.url); })[0];
+    if (!rewardTpl) return null;
+    return req("getTaskList", "GET").then(function (tl) {
+      var tasks = ((tl.json && tl.json.data) || {}).tasks || [];
+      var claimable = tasks.filter(function (t) {
+        return t.prizeCount > 0 && t.completedAmount >= t.completeConditionAmount &&
+          t.taskStatus !== "TASK_COMPLETED";
+      });
+      var claimed = [];
+      function claimNext(idx) {
+        if (idx >= claimable.length) {
+          if (claimed.length) log("任务奖励：" + claimed.join("、"));
+          return Promise.resolve();
+        }
+        var task = claimable[idx];
+        return req(rewardTpl.url + (rewardTpl.query ? "?" + rewardTpl.query : ""), "POST",
+          JSON.stringify({ taskId: task.taskId })).then(function (cr) {
+          var cj = cr.json || {};
+          claimed.push(task.title + (cj.result === 1 ? " +" + task.prizeCount : " 失败" + (cj.error_msg || cj.result)));
+          return claimNext(idx + 1);
+        });
+      }
+      return claimNext(0);
+    });
+  }).then(function () {
     return req("statusRefresh", "GET");
   }).then(function (fin) {
     var fd = (fin.json && fin.json.data) || {};
