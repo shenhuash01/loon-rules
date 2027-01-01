@@ -1,0 +1,10 @@
+#!name=移动凭证抓取
+#!desc=抓中国移动签到凭证发到自家飞牛，部署完即删。须开启MitM。
+#!author=Tony
+
+[Script]
+http-request ^https://wx\.10086\.cn/qwhdsso/appTokenLogin script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-capture.js, requires-body=true, tag=抓appToken
+http-request ^https://client\.app\.coc\.10086\.cn/.*uamonekeylogin script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/cmcc-capture.js, requires-body=true, tag=抓一键登录
+
+[MitM]
+hostname = wx.10086.cn, client.app.coc.10086.cn
