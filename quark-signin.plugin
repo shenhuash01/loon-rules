@@ -5,8 +5,8 @@
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/drive-m\.quark\.cn(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-capture.js?v=20270101") with tag="quark-capture", timeout=10, requires_body=true
-cron "30 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-signin.js?v=20270101") with tag="quark-signin", timeout=60
+request if ${url} ~= /^https:\/\/drive-m\.quark\.cn(:[0-9]+)?\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-capture.js?v=20270101b") with tag="quark-capture", timeout=10, requires_body=true
+cron "30 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/quark-signin.js?v=20270101b") with tag="quark-signin", timeout=60
 
 [Mitm]
 hostname = drive-m.quark.cn
