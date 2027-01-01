@@ -5,8 +5,8 @@
 #!date=2027-01-01
 
 [Script]
-request if ${url} ~= /^https:\/\/(user-njs\.yun\.139\.com\/user\/|mrp\.mcloud\.139\.com\/.*receivev3)/i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101c") with tag="yun139-capture", timeout=10, requires_body=true
-cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101c") with tag="yun139-signin", timeout=120
+request if ${url} ~= /^https:\/\/(user-njs\.yun\.139\.com\/user\/|[^\/]*\.mcloud\.139\.com\/.*receivev3)/i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-capture.js?v=20270101d") with tag="yun139-capture", timeout=10, requires_body=true
+cron "40 8 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/yun139-signin.js?v=20270101d") with tag="yun139-signin", timeout=120
 
 [Mitm]
 hostname = user-njs.yun.139.com, mrp.mcloud.139.com, *.139.com, *.feixin.10086.cn
