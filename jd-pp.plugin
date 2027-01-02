@@ -4,8 +4,8 @@
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
-http-request ^https://api\.m\.jd\.com/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp.js, requires-body=true, tag=京东保价抓请求
-cron "30 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp.js, timeout=60, tag=京东一键保价
+http-request ^https://api\.m\.jd\.com/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp-v2.js, requires-body=true, tag=京东保价抓请求
+cron "30 9 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/jd-pp-v2.js, timeout=60, tag=京东一键保价
 
 [MitM]
 hostname = api.m.jd.com
