@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   const KEY = 'qqt_cookie';
+  const PHASE_KEY = 'qqt_wps_observed_phase';
   const DONE_KEY = 'qqt_wps_done_month';
   const TRY_KEY = 'qqt_wps_attempt_day_v2';
   const BASE = 'https://qqt.cmicrwx.cn/2016tyjf/xhmqqthy';
@@ -27,9 +28,9 @@
     if (v===false || v===0 || v==='0' || v==='false') return false;
     return null;
   }
-  function readList(data) {
+  function readList(data, phase) {
     const j = JSON.parse(data);
-    if (!j || !j.data || !Array.isArray(j.data.prodList)) throw new Error('列表无效');
+    if (!j || String(j.status) !== '1' || !j.data || !Array.isArray(j.data.prodList) || String(j.data.phase) !== phase) throw new Error('列表或活动批次未确认');
     return j.data.prodList;
   }
   function getTarget(list) {
@@ -51,7 +52,10 @@
   }
   if (typeof $request !== 'undefined' && $request && typeof $request.url === 'string') {
     // 仅捕获活动库存请求；不拦截、不修改活动原始请求。
-    if ($request.url.indexOf(BASE + LIST) === 0 && $request.headers) {
+    if ($request.url.indexOf(BASE + LIST + '?') === 0 && $request.headers) {
+      // 只保存正常官方页面观察到的独立批次号，不保存完整查询串。
+      const phaseMatch = $request.url.match(/[?&]phase=(\d{1,4})(?:&|$)/);
+      if (phaseMatch) $persistentStore.write(phaseMatch[1], PHASE_KEY);
       const h = $request.headers;
       const k = Object.keys(h).find(n => n.toLowerCase() === 'cookie');
       const cookie = k ? h[k] : '';
@@ -70,13 +74,15 @@
   if (auto && $persistentStore.read(TRY_KEY) === t.day) {finish('当天已提交过一次', '请查看官方领取记录，不重复申请。'); return;}
   const cookie = $persistentStore.read(KEY);
   if (!cookie) {finish('需要登录', '请在中国移动 App 打开全球通星动日专区，刷新权益列表。'); return;}
+  const phase = $persistentStore.read(PHASE_KEY);
+  if (typeof phase !== 'string' || !/^\d{1,4}$/.test(phase)) {finish('活动批次未确认','请刷新官方权益列表；本次不提交。'); return;}
   function opts(path) {
     return {url:BASE+path, headers:{Cookie:cookie, 'X-Requested-With':'XMLHttpRequest', Referer:PAGE}, timeout:8000, 'auto-redirect':false, 'auto-cookie':false, insecure:false};
   }
   function requestList(cb) {
-    $httpClient.get(opts(LIST), (err,r,data) => {
+    $httpClient.get(opts(LIST+'?phase='+encodeURIComponent(phase)), (err,r,data) => {
       if (err || !r || Number(r.status)!==200) {cb(null); return;}
-      try {cb(readList(data));} catch (e) {cb(null);}
+      try {cb(readList(data, phase));} catch (e) {cb(null);}
     });
   }
   requestList(list => {
@@ -102,6 +108,7 @@
       let result;
       try {result=JSON.parse(data);} catch(e) {finish('申请回复格式异常','未重试，请查看官方领取记录。'); return;}
       const message=typeof result.msg==='string'?result.msg:'';
+      if (/活动火爆|售罄|无库存|繁忙|稍后再试|刷新后再试/.test(message)) {finish('本次申请未成功','服务器提示繁忙或库存不足，今天不再提交。'); return;}
       if (/验证|验证码|风控|频繁|登录|同意|确认|协议|拒绝|违规/.test(message)) {finish('需要在官方页面确认','未重试，也不绕过页面提示。'); return;}
       // 不把“成功”字样当作已领取；重新查询同一个权益的 isOwn 状态。
       requestList(verify => {

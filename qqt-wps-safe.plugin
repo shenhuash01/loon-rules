@@ -1,11 +1,11 @@
 #!name=星动日 WPS 单次申请
-#!desc=10:00刷新后查询并最多申请一次WPS超级会员月卡。每月已领取自动停止；不连续重试。请在本人登录后阅读同意官方规则，确认允许该方式再启用。
+#!desc=10:00按正常页面观察到的活动批次查询，若符合条件最多申请一次WPS超级会员月卡。每月已领取自动停止；不连续重试。请在本人登录后阅读同意官方规则，确认允许该方式再启用。
 #!author=Tony
 #!homepage=https://github.com/shenhuash01/loon-rules
 
 [Script]
-http-request ^https://qqt\.cmicrwx\.cn/2016tyjf/xhmqqthy/normal/normalNewProdList(?:\?|$) script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-wps-safe.js, requires-body=false, timeout=10, tag=星动日会话更新
-cron "0 10 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-wps-safe.js, argument="claim", timeout=40, tag=星动日WPS单次申请
+http-request ^https://qqt\.cmicrwx\.cn/2016tyjf/xhmqqthy/normal/normalNewProdList(?:\?|$) script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-wps-safe.js?v=20270102b, requires-body=false, timeout=10, tag=星动日会话更新
+cron "0 10 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-wps-safe.js?v=20270102b, argument="claim", timeout=40, tag=星动日WPS单次申请
 
 [MitM]
 hostname = qqt.cmicrwx.cn
