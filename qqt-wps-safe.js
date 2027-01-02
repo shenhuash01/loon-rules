@@ -11,11 +11,22 @@
   const TITLE = '全球通星动日 · WPS';
   const LIST = '/normal/normalNewProdList';
   const CLAIM = '/normal/initNormalNewQy'; // 保留用户原 qqt-wps.js 的请求；是否仍为最终领取接口需真机核实。
-  let finished = false;
+  let finished = false, attempts = 0;
+  let inventory = '未查询';
+  const started = new Date(Date.now()+8*3600000).toISOString().slice(11,19);
+  function recordStock(n, stage) {
+    inventory = (n === null ? '未知' : n+' 份')+'（'+stage+'）';
+  }
   function finish(info, body) {
     if (finished) return;
     finished = true;
-    if (info) $notification.post(TITLE, info, body || '', {openUrl: PAGE});
+    const summary = [
+      '📦 库存：'+inventory,
+      '🔄 本次提交：'+attempts+' 次',
+      '🕙 开始时间：'+started+'（北京时间）',
+      body
+    ].filter(Boolean).join('\n');
+    $notification.post(TITLE, 'WPS 超级会员月卡 · '+info, summary, {openUrl: PAGE});
     $done();
   }
   function cnTime() {
@@ -66,7 +77,7 @@
     $done({}); return;
   }
   const t = cnTime();
-  if ($persistentStore.read(DONE_KEY) === t.month) {finish(); return;}
+  if ($persistentStore.read(DONE_KEY) === t.month) {finish('本月已领取','根据本机记录，已跳过查询和申请。'); return;}
   const mode = typeof $argument === 'string' ? $argument : 'claim';
   const auto = mode === 'claim';
   const cookie = $persistentStore.read(KEY);
@@ -77,6 +88,7 @@
     return {url:BASE+path, headers:{Cookie:cookie, 'X-Requested-With':'XMLHttpRequest', Referer:PAGE}, timeout:5500, 'auto-redirect':false, 'auto-cookie':false, insecure:false};
   }
   function requestList(cb) {
+    if (inventory==='未查询') inventory='未知';
     $httpClient.get(opts(LIST+'?phase='+encodeURIComponent(phase)), (err,r,data) => {
       if (err || !r || Number(r.status)!==200) {cb(null); return;}
       let list; try {list=readList(data,phase);} catch(e) {cb(null);return;} cb(list);
@@ -95,11 +107,13 @@
     }
     if (!p) {finish('未找到唯一 WPS 超级会员月卡', '权益名称或活动可能变化，本轮未提交。'); return;}
     // 原脚本使用 isOwn 判断已领；不能将字符串 "false" 当真值。
+    const n=stock(p);
+    recordStock(n, attempts ? '重试前' : '列表查询');
     const own=bool(p.isOwn);
     if (own===true) {$persistentStore.write(t.month,DONE_KEY); finish('服务器显示已领取', p.qyName+'；本月停止自动申请，详情请查看领取记录。'); return;}
     if (own===null) {finish('领取状态不明确', '本轮未提交，请查看官方页面。'); return;}
-    const n=stock(p);
-    if (!auto) {finish('库存 '+(n===null?'未知':n), p.qyName+'，执行时间由 cron 配置。'); return;}
+
+    if (!auto) {finish('仅查询库存'); return;}
     if (n===0 && !second) {
       setTimeout(() => requestList(next => check(next,true)), 1200);
       return;
@@ -109,6 +123,7 @@
     const opt=opts(CLAIM);
     opt.headers['Content-Type']='application/x-www-form-urlencoded';
     opt.body='productId='+encodeURIComponent(String(p.id))+'&isRandom=0&channelCode=75442&sourece=';
+    attempts++;
     $httpClient.post(opt,(err,r,data)=>{
       let result;
       if (data) {
@@ -133,9 +148,10 @@
       // 最后仅核实结果。
       requestList(verify => {
         const same=verify && verify.find(q=>q && String(q.id)===String(p.id) && q.qyName===p.qyName);
+        if (same && stock(same)!==null) recordStock(stock(same),'提交后复查');
         if (same && bool(same.isOwn)===true) {
           $persistentStore.write(t.month,DONE_KEY);
-          finish('领取状态已更新',p.qyName+'；服务器显示已领取，会员到账以官方领取记录为准。');
+          finish('服务器显示已领取',p.qyName+'；服务器显示已领取，会员到账以官方领取记录为准。');
         } else {
           finish('申请结果尚未证实','本次不再提交，请在下次触发前核对官方记录。');
         }
