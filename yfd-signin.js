@@ -98,7 +98,7 @@ function finishDone() {
     setTimeout(function () { finishDone(); }, 6000);
     return;
   }
-  finishDone();
+  $done();
 }
 function notify(title, subtitle, body) {
   var cfg = readJSON("yfd-bark");
