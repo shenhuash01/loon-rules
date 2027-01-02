@@ -5,8 +5,10 @@
 #!loon_version=3.0.0
 
 [Script]
-http-request ^https://qqt\.cmicrwx\.cn/2016tyjf/xhmqqthy/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin-v4.js, requires-body=false, tag=星动日抓cookie
-cron "10 8 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin-v4.js, tag=星动日自动签到, timeout=120
+http-request ^https://qqt\.cmicrwx\.cn/2016tyjf/xhmqqthy/ script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin-v5.js, requires-body=false, tag=星动日抓cookie
+cron "10 8 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin-v5.js, tag=星动日自动签到, timeout=120
+
+cron "0 */3 * * *" script-path=https://raw.githubusercontent.com/shenhuash01/loon-rules/main/qqt-signin-v5.js, argument=ping, tag=星动日cookie保活, timeout=30
 
 [MitM]
 hostname = qqt.cmicrwx.cn
