@@ -158,7 +158,7 @@ function notify(title, body) {
   var cfg = readJSON("yfd-bark");
   if (!cfg || !cfg.base || !cfg.key) { $notification.post(title, "", body); return; }
   var url = cfg.base + "/" + cfg.key + "/" + encodeURIComponent(title) + "/" +
-    encodeURIComponent(body) + "?group=" + encodeURIComponent("天翼云盘") + "&ttl=600";
+    encodeURIComponent(body) + "?group=" + encodeURIComponent("天翼云盘") + "";
   barkPending += 1;
   $httpClient.get({ url: url, timeout: 10000 }, function (err, resp) {
     barkPending -= 1;

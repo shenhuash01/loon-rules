@@ -254,6 +254,7 @@ function main() {
 
   var gemBalance = pickGemBalance(fields, path);
   var continuousDays = pickNumber(fields, [
+    /streakDaysInCycle/i,
     /continuous/i,
     /consecutive/i,
     /streak/i,

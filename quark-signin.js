@@ -14,7 +14,7 @@ function notify(title, subtitle, body) {
   if (!cfg || !cfg.base || !cfg.key) { $notification.post(title, subtitle, body); return; }
   var text = subtitle + (body ? "\n" + body : "");
   var url = cfg.base + "/" + cfg.key + "/" + encodeURIComponent(title) + "/" +
-    encodeURIComponent(text) + "?group=" + encodeURIComponent("夸克网盘") + "&ttl=600";
+    encodeURIComponent(text) + "?group=" + encodeURIComponent("夸克网盘") + "";
   barkPending += 1;
   $httpClient.get({ url: url, timeout: 10000 }, function (err, resp) {
     barkPending -= 1;

@@ -105,7 +105,7 @@ function notify(title, subtitle, body) {
   if (!cfg || !cfg.base || !cfg.key) { $notification.post(title, subtitle, body); return; }
   var text = subtitle + (body ? "，" + body : "");
   var url = cfg.base + "/" + cfg.key + "/" + encodeURIComponent(title) + "/" +
-    encodeURIComponent(text) + "?group=" + encodeURIComponent("猿辅导") + "&ttl=600";
+    encodeURIComponent(text) + "?group=" + encodeURIComponent("猿辅导") + "";
   barkPending += 1;
   $httpClient.get({ url: url, timeout: 10000 }, function (err, resp) {
     barkPending -= 1;

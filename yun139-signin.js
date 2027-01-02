@@ -1,6 +1,6 @@
 // yun139-signin.js — 移动云盘签到+云朵+任务 (Loon cron，每天 08:40)
 // 改自 TomCatXue/MyCookieCenter ql_script/ydyp.js 的 sign 模式（签到/云朵/任务中心/翻倍/复活卡/膨胀/备份），
-// 新增 exchange-watch 模式（每日 00:00/10:00/16:00，查询库存并通知，不提交兑换）。不生成抢兑风控设备指纹，不处理滑块。凭据只存手机本地。
+// 去掉抢兑与设备指纹部分。凭据由 yun139-capture.js 捕获，只存手机本地；结果经自建 Bark 推送。
 var MARKET_BASE_URL = "https://mrp.mcloud.139.com";
 var MARKET_SOURCE_ID = "1097";
 var CLIENT_VERSION = "13.0.0";
@@ -363,55 +363,6 @@ YP.prototype.extras = function () {
     if (state === -1) log("连续备份：本月未备份，无奖励");
   });
 };
-function exchangeStockItems(result) {
-  if (!result || typeof result !== "object") return { valid: false, items: [] };
-  var groups = Array.isArray(result) ? [result] : Object.keys(result).filter(function(k) { return Array.isArray(result[k]); }).map(function(k) { return result[k]; });
-  if (!groups.length) return { valid: false, items: [] };
-  var seen = Object.create(null);
-  groups.forEach(function(group) {
-    group.forEach(function(item) {
-      if (!item || typeof item !== "object" || item.prizeId === undefined || item.prizeId === null) return;
-      var id = String(item.prizeId);
-      if (!/^\d+$/.test(id)) return;
-      var raw = item.dailyRemainderCount;
-      var parsed = (typeof raw === "number" || (typeof raw === "string" && /^\d+$/.test(raw.trim()))) ? Number(raw) : NaN;
-      var stock = Number.isFinite(parsed) && parsed >= 0 && Math.floor(parsed) === parsed ? parsed : null;
-      var name = stripTags(item.prizeName || "未命名商品").replace(/[\r\n\t]/g, " ").trim().slice(0, 60);
-      if (Object.prototype.hasOwnProperty.call(seen, id)) {
-        if (seen[id].stock !== stock) seen[id].stock = null;
-      } else seen[id] = { id: id, name: name, stock: stock };
-    });
-  });
-  return { valid: true, items: Object.keys(seen).map(function(id) { return seen[id]; }) };
-}
-YP.prototype.exchangeWatch = function () {
-  var self = this;
-  return self.jwt().then(function (ok) {
-    if (!ok) { log("抢兑查询：登录未通过，请打开移动云盘 App 更新凭据"); return false; }
-    // 只使用正常登录获得的 JWT / 已捕获的 UA。不给库存检查添加新的设备指纹或验证信息。
-    return requestJson({
-      url: MARKET_BASE_URL + "/ycloud/signin/page/exchangeList",
-      params: { client: "app", clientVersion: CLIENT_VERSION },
-      headers: { Accept: "*/*", Referer: self.buildMarketPageUrl(), appVersion: CLIENT_VERSION + ".0", activityId: "sign_in_3", jwtToken: self.marketHeaders.jwtToken },
-      cookies: self.marketCookies, ua: self.ua, method: "GET"
-    }).then(function (data) {
-      if (!data || data.code !== 0) { log("抢兑查询：接口无响应、访问限制或登录状态异常，未重试；请在 App 查看"); return false; }
-      var parsed = exchangeStockItems(data.result);
-      if (!parsed.valid) { log("抢兑查询：商品列表结构不明确，未判定库存"); return false; }
-      var items = parsed.items, available = items.filter(function(x) { return x.stock !== null && x.stock > 0; });
-      var zero = items.filter(function(x) { return x.stock === 0; }).length;
-      var unknown = items.filter(function(x) { return x.stock === null; }).length;
-      log("抢兑库存：显示有库存 " + available.length + " 项 / 显示无库存 " + zero + " 项 / 库存未知 " + unknown + " 项");
-      available.sort(function(a,b) { return b.stock-a.stock; }).slice(0,12).forEach(function(x) { log(x.name + "（ID " + x.id + "，显示余 " + x.stock + "）"); });
-      if (available.length > 12) log("另有 " + (available.length - 12) + " 项，请打开 App 查询");
-      if (available.length) log("请打开移动云盘 App 手动选择并完成验证；显示库存不代表可兑换。");
-      else if (unknown) log("部分商品库存字段不明确，请在 App 手动确认。");
-      else if (!items.length) log("当前未返回商品。");
-      return true;
-    });
-  });
-};
-
 YP.prototype.run = function () {
   var self = this;
   return this.refreshTokenIfNeeded().then(function () { return self.jwt(); }).then(function (ok) {
@@ -434,7 +385,7 @@ function notify(title, body) {
   var cfg = readJSON("yfd-bark");
   if (!cfg || !cfg.base || !cfg.key) { $notification.post(title, "", body); return; }
   var url = cfg.base + "/" + cfg.key + "/" + encodeURIComponent(title) + "/" +
-    encodeURIComponent(body) + "?group=" + encodeURIComponent("移动云盘") + "&ttl=600";
+    encodeURIComponent(body) + "?group=" + encodeURIComponent("移动云盘") + "";
   barkPending += 1;
   $httpClient.get({ url: url, timeout: 10000 }, function (err, resp) {
     barkPending -= 1;
@@ -457,13 +408,11 @@ function main() {
   }
   var yp = new YP({ Authorization: acct.Authorization, phone: phone,
     deviceToken: acct.deviceToken || "", ua: acct.ua || "" });
-  var watchMode = typeof $argument !== "undefined" && $argument === "exchange-watch";
-  var modeTitle = watchMode ? "移动云盘抢兑库存" : "移动云盘";
-  (watchMode ? yp.exchangeWatch() : yp.run()).then(function (ok) {
-    notify(modeTitle + (ok ? " ✅" : " ⚠️"), lines.join("\n") || "完成");
+  yp.run().then(function (ok) {
+    notify("移动云盘" + (ok ? " ✅" : " ⚠️"), lines.join("\n") || "完成");
     finishDone();
   }).catch(function (e) {
-    notify(modeTitle + " ⚠️", "执行失败，请在 App 核对。" + "\n" + lines.join("\n"));
+    notify("移动云盘 ⚠️", "执行失败：" + e.message + "\n" + lines.join("\n"));
     finishDone();
   });
 }
