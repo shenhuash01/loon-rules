@@ -33,7 +33,9 @@ else {
   // 任务接口识别
   var p = path.toLowerCase();
   var kind = null;
-  if (/sign|checkin|check_in/.test(p)) kind = "signin";
+  if (/uniontask\/dish\/report/.test(p)) kind = "dish";
+  else if (/uniontask\/reward/.test(p)) kind = "wake";
+  else if (/sign|checkin|check_in/.test(p)) kind = "signin";
   else if (/box|treasure|chest/.test(p)) kind = "box";
   else if (/ad|advert|reward/.test(p)) kind = "ad";
   else if (/task|mission/.test(p)) kind = "task";

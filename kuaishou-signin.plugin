@@ -5,8 +5,10 @@
 #!date=2027-01-02
 
 [Script]
-request if ${url} ~= /^https?:\/\/[^\/]*\.(kuaishou\.com|kuaishouzt\.com|kuaishoupay\.com|gifshow\.com|yximgs\.com|kwai\.net|kwai\.com|kwimgs\.com|kuaishou\.cn|nebula\.kuaishou\.com)\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-capture.js?v=20270102f") with tag="ks-capture", timeout=10, requires_body=true
+request if ${url} ~= /^https?:\/\/[^\/]*\.(kuaishou\.com|kuaishouzt\.com|kuaishoupay\.com|gifshow\.com|yximgs\.com|kwai\.net|kwai\.com|kwimgs\.com|kuaishou\.cn|nebula\.kuaishou\.com)\//i then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-capture.js?v=20270102g") with tag="ks-capture", timeout=10, requires_body=true
 cron "15 9,13,19 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-signin.js?v=20270102c") with tag="ks-signin", timeout=120
+
+cron "5 8,11 * * *" then script("https://raw.githubusercontent.com/shenhuash01/loon-rules/main/ks-encourage.js?v=20270102a") with tag="ks-encourage", timeout=120
 
 [Mitm]
 hostname = *.kuaishou.com, *.kuaishouzt.com, *.kuaishoupay.com, *.gifshow.com, *.kwai.net, *.kwai.com, *.kwimgs.com, *.kuaishou.cn
