@@ -21,7 +21,7 @@
   }
   function cnTime() {
     const t = new Date(Date.now() + 8 * 3600000);
-    return {month: t.getUTCFullYear()+'-'+(t.getUTCMonth()+1), day:t.toISOString().slice(0,10), hour:t.getUTCHours(), minute:t.getUTCMinutes()};
+    return {month: t.getUTCFullYear()+'-'+(t.getUTCMonth()+1), day:t.toISOString().slice(0,10)};
   }
   function bool(v) {
     if (v===true || v===1 || v==='1' || v==='true') return true;
@@ -70,7 +70,6 @@
   if ($persistentStore.read(DONE_KEY) === t.month) {finish(); return;}
   const mode = typeof $argument === 'string' ? $argument : 'claim';
   const auto = mode === 'claim';
-  if (auto && (t.hour !== 10 || t.minute !== 0)) {finish('未在10:00执行', '未发起领取；可打开活动页手动领取。'); return;}
   if (auto && $persistentStore.read(TRY_KEY) === t.day) {finish('当天已提交过一次', '请查看官方领取记录，不重复申请。'); return;}
   const cookie = $persistentStore.read(KEY);
   if (!cookie) {finish('需要登录', '请在中国移动 App 打开全球通星动日专区，刷新权益列表。'); return;}
@@ -94,7 +93,7 @@
     if (own===true) {$persistentStore.write(t.month,DONE_KEY); finish('服务器显示已领取', p.qyName+'；本月停止自动申请，详情请查看领取记录。'); return;}
     if (own===null) {finish('领取状态不明确', '未发起领取，请查看官方页面。'); return;}
     const n=stock(p);
-    if (!auto) {finish('库存 '+(n===null?'未知':n), p.qyName+'，10:00刷新。'); return;}
+    if (!auto) {finish('库存 '+(n===null?'未知':n), p.qyName+'，执行时间由 cron 配置。'); return;}
     if (n===null || n===0) {finish(n===0?'WPS 当前无库存':'库存字段不明确', '未发起领取；可在官方页面复核。'); return;}
     if (p.id == null || !/^\d+$/.test(String(p.id))) {finish('商品编号异常','未发起领取。'); return;}
     // 在提交前持久化去重；即使超时也不重试，以避免重复消费月度权益。
